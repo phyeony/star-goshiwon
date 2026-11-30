@@ -1,6 +1,7 @@
 "use client";
 
 import { PostHogProvider as PHProvider } from "posthog-js/react";
+import { scrubValue } from "@/lib/analytics-scrub";
 import { POSTHOG_HOST, POSTHOG_KEY, posthogEnabled } from "@/lib/analytics";
 
 // Wraps the app in PostHog. Runs cookieless (`persistence: 'memory'`) with
@@ -21,6 +22,8 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
         capture_pageview: false,
         capture_pageleave: true,
         disable_session_recording: true,
+        // Link tokens (/verify?t=, ?payment_token=) must never reach PostHog.
+        before_send: (event) => event && scrubValue(event),
       }}
     >
       {children}
