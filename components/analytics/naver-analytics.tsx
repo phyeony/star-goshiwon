@@ -9,6 +9,7 @@ import {
   gaEnabled,
   NAVER_ANALYTICS_ID,
 } from "@/lib/analytics";
+import { SECRET_PARAMS } from "@/lib/analytics-scrub";
 
 type NaverWindow = Window & {
   wcs?: { inflow?: (domain?: string) => void };
@@ -18,7 +19,8 @@ type NaverWindow = Window & {
 
 /**
  * Naver Analytics (wcslog.js). Loads only on the live domain and, like GA,
- * only after the visitor accepts cookies. Logs a page view on every route change.
+ * only after the visitor accepts cookies. Logs a page view on every route change,
+ * except on URLs that carry a secret token.
  */
 export function NaverAnalytics() {
   const pathname = usePathname();
@@ -37,6 +39,10 @@ export function NaverAnalytics() {
 
   useEffect(() => {
     if (!loaded) return;
+    // wcslog.js sends the full URL, so skip pages whose link carries a secret
+    // (guest payment/document tokens) instead of leaking it to Naver.
+    const params = new URLSearchParams(window.location.search);
+    if (SECRET_PARAMS.some((p) => params.has(p))) return;
     const w = window as NaverWindow;
     w.wcs_add = w.wcs_add || {};
     w.wcs_add["wa"] = NAVER_ANALYTICS_ID;
