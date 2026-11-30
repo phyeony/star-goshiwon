@@ -4,8 +4,8 @@ import { getRoomBySlug, createBookingRequest } from "@/lib/queries";
 import { calculateEstimate, roomTier } from "@/lib/pricing";
 import { sendGuestConfirmation, sendAdminNotification } from "@/lib/email";
 import { getPostHogClient } from "@/lib/posthog-server";
-import { sendBookingReceived } from "@/lib/whatsapp/booking-received";
-import { bookingReceivedDeps } from "@/lib/whatsapp/runtime";
+import { createPassportLink } from "@/lib/passport/service";
+import { bookingReceivedDeps, scheduleBookingFollowup } from "@/lib/whatsapp/runtime";
 
 export async function POST(req: NextRequest) {
   try {
@@ -59,6 +59,17 @@ export async function POST(req: NextRequest) {
       admin_notes: "",
     });
 
+    // The guest's booking verification link, made now so the success page
+    // and the confirmation email can offer it ("now or later"). Only the
+    // hash is stored. If the passport tables aren't set up on this
+    // environment, the request still goes through without a link.
+    let verifyUrl: string | null = null;
+    try {
+      verifyUrl = await createPassportLink(bookingRequest.id, "booking_form");
+    } catch (e) {
+      console.error("Booking verification link failed:", e);
+    }
+
     const emailData = {
       guest_name: data.guest_name,
       guest_email: data.guest_email,
@@ -70,6 +81,7 @@ export async function POST(req: NextRequest) {
       bedding_prepaid: data.bedding_prepaid,
       notes: data.notes,
       breakdown: estimate,
+      verify_url: verifyUrl,
     };
 
     const posthog = getPostHogClient();
@@ -86,29 +98,24 @@ export async function POST(req: NextRequest) {
       },
     });
     // Only to guests who ticked the opt-in, and only once the template is
-    // approved and configured (WHATSAPP_BOOKING_TEMPLATE).
-    const whatsappDeps = data.whatsapp_opt_in ? bookingReceivedDeps() : null;
+    // approved and configured (WHATSAPP_BOOKING_TEMPLATE). Sent 30 minutes
+    // later, and only if the guest hasn't written to us by then.
+    const whatsappFollowup = data.whatsapp_opt_in && bookingReceivedDeps() !== null;
     const results = await Promise.allSettled([
       sendGuestConfirmation(emailData),
-      sendAdminNotification(emailData),
+      // The link is the guest's alone: never in the manager's copy.
+      sendAdminNotification({ ...emailData, verify_url: null }),
       posthog.shutdown(),
-      whatsappDeps
-        ? sendBookingReceived(whatsappDeps, {
-            bookingId: bookingRequest.id,
-            guestName: data.guest_name,
-            roomName: room.name,
-            checkIn: data.check_in_date,
-            checkOut: data.check_out_date,
-            whatsappNumber: data.whatsapp_number,
-          })
-        : Promise.resolve(),
+      whatsappFollowup ? scheduleBookingFollowup(bookingRequest.id) : Promise.resolve(),
     ]);
     for (const r of results) {
       if (r.status === "rejected") console.error("Booking notification failed:", r.reason);
     }
 
     return NextResponse.json(
-      { id: bookingRequest.id, status: "success" },
+      // verifyUrl is kept by the browser for the success page only (not put
+      // in a URL, which analytics would record).
+      { id: bookingRequest.id, status: "success", verifyUrl },
       { status: 201 }
     );
   } catch (error) {

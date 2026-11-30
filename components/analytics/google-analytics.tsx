@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Script from "next/script";
+import { SECRET_PARAMS } from "@/lib/analytics-scrub";
 import { GA_ID, gaEnabled, GA_CONSENT_STORAGE_KEY, ANALYTICS_CONSENT_EVENT } from "@/lib/analytics";
 
 type Choice = "granted" | "denied" | null;
@@ -62,7 +63,22 @@ export function GoogleAnalytics({ lang = "en" }: { lang?: "en" | "ko" } = {}) {
             wait_for_update: 500
           });
           gtag('js', new Date());
-          gtag('config', '${GA_ID}');
+          (function () {
+            // Link tokens (/verify?t=, ?payment_token=) must never reach GA.
+            function scrub(u) {
+              try {
+                var url = new URL(u);
+                ${JSON.stringify(SECRET_PARAMS)}.forEach(function (p) {
+                  if (url.searchParams.has(p)) url.searchParams.set(p, 'redacted');
+                });
+                return url.toString();
+              } catch (e) { return u; }
+            }
+            gtag('config', '${GA_ID}', {
+              page_location: scrub(window.location.href),
+              page_referrer: scrub(document.referrer)
+            });
+          })();
         `}
       </Script>
 

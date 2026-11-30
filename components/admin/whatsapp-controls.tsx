@@ -327,10 +327,12 @@ export function QuickReplies({
   conversationId,
   replies,
   windowOpen,
+  hasBooking,
 }: {
   conversationId: string;
-  replies: { key: string; label: string; text: string }[];
+  replies: { key: string; label: string; text: string; needsBooking?: boolean }[];
   windowOpen: boolean;
+  hasBooking: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -357,6 +359,8 @@ export function QuickReplies({
       text:
         json.error === "window_closed"
           ? "손님의 마지막 메시지가 24시간이 지나 보낼 수 없습니다."
+          : json.error === "no_booking"
+            ? "연결된 예약 요청이 없어 링크를 만들 수 없습니다."
           : `전송 실패${json.detail ? `: ${json.detail}` : ""}`,
     });
   }
@@ -373,13 +377,22 @@ export function QuickReplies({
           <li key={r.key} className="flex items-start gap-3">
             <button
               type="button"
-              disabled={!windowOpen || busy !== null}
+              disabled={!windowOpen || busy !== null || (r.needsBooking && !hasBooking)}
               onClick={() => send(r.key, r.label, r.text)}
               className={`${btn} shrink-0 border-indigo-300 text-indigo-700 hover:bg-indigo-50`}
             >
               {busy === r.key ? "보내는 중…" : r.label}
             </button>
-            <span className="text-xs text-gray-500 pt-1">{r.text}</span>
+            <span className="text-xs text-gray-500 pt-1">
+              {r.text}
+              {r.needsBooking && (
+                <span className="block mt-1 text-gray-400">
+                  {hasBooking
+                    ? "보낼 때 새 링크를 만듭니다 (이전 링크는 더 이상 열리지 않음)."
+                    : "연결된 예약 요청이 있어야 보낼 수 있습니다."}
+                </span>
+              )}
+            </span>
           </li>
         ))}
       </ul>
@@ -445,6 +458,8 @@ export function SimulatorComposer({ conversationId }: { conversationId?: string 
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
+  const [as, setAs] = useState<"guest" | "manager">("guest");
+  const [note, setNote] = useState("");
 
   function pollForReply() {
     setWaiting(true);
@@ -462,10 +477,11 @@ export function SimulatorComposer({ conversationId }: { conversationId?: string 
     if (!text.trim()) return;
     setBusy(true);
     setError("");
+    setNote("");
     const res = await fetch("/api/admin/whatsapp/simulate", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(conversationId ? { conversationId, text } : { name: name || undefined, text }),
+      body: JSON.stringify(conversationId ? { conversationId, text, as } : { name: name || undefined, text }),
     });
     setBusy(false);
     const json = (await res.json().catch(() => ({}))) as { conversationId?: string; error?: string };
@@ -479,11 +495,29 @@ export function SimulatorComposer({ conversationId }: { conversationId?: string 
       return;
     }
     router.refresh();
+    if (as === "manager") {
+      setNote("매니저 답장처럼 AI가 12시간 일시정지됐습니다. 오른쪽 'AI 답변'에서 일시정지 해제하면 다음 손님 메시지에 AI가 답합니다.");
+      return;
+    }
     pollForReply();
   }
 
   return (
     <div className="space-y-2">
+      {conversationId && (
+        <div className="flex gap-2 text-sm">
+          {(["guest", "manager"] as const).map((who) => (
+            <button
+              key={who}
+              type="button"
+              onClick={() => setAs(who)}
+              className={`${btn} ${as === who ? "border-indigo-600 bg-indigo-50 text-indigo-800" : "border-gray-300 text-gray-600 hover:bg-gray-50"}`}
+            >
+              {who === "guest" ? "손님으로" : "매니저로 (WhatsApp 앱에서 직접 답장)"}
+            </button>
+          ))}
+        </div>
+      )}
       {!conversationId && (
         <input
           value={name}
@@ -496,7 +530,7 @@ export function SimulatorComposer({ conversationId }: { conversationId?: string 
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="손님이 보낼 메시지를 영어로 입력하세요"
+        placeholder={as === "guest" ? "손님이 보낼 메시지를 영어로 입력하세요" : "매니저가 손님에게 보낼 답장"}
         rows={3}
         maxLength={2000}
         className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -508,10 +542,62 @@ export function SimulatorComposer({ conversationId }: { conversationId?: string 
           onClick={send}
           className={`${btn} border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700`}
         >
-          {busy ? "보내는 중…" : "손님으로 보내기"}
+          {busy ? "보내는 중…" : as === "guest" ? "손님으로 보내기" : "매니저로 보내기"}
         </button>
         {waiting && <span className="text-sm text-gray-500">AI 답변 기다리는 중 (약 20초)…</span>}
       </div>
+      {note && <p className="text-sm text-gray-600">{note}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * Links a test chat to a booking request (staging only), as the booking
+ * form's WhatsApp number does for a real guest. Approving the request in
+ * /admin/requests then makes the chat a confirmed guest for the AI.
+ */
+export function TestBookingLink({
+  conversationId,
+  linkedId,
+  options,
+}: {
+  conversationId: string;
+  linkedId: string | null;
+  options: { id: string; label: string }[];
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function link(bookingRequestId: string | null) {
+    setBusy(true);
+    setError("");
+    const res = await fetch("/api/admin/whatsapp/simulate/link", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId, bookingRequestId }),
+    });
+    setBusy(false);
+    if (!res.ok) setError("연결하지 못했습니다");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-2">
+      <select
+        value={linkedId ?? ""}
+        disabled={busy}
+        onChange={(e) => link(e.target.value || null)}
+        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+      >
+        <option value="">연결 안 함</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   );
