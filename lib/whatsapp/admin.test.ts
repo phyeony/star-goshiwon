@@ -86,9 +86,9 @@ describe("booking form WhatsApp number", () => {
     }
   });
 
-  it("opt-in defaults to off", () => {
+  it("giving a number is the opt-in", () => {
     const r = bookingRequestSchema.safeParse({ ...base, whatsapp_number: "+44 7700 900123" });
-    expect(r.success && r.data.whatsapp_opt_in).toBe(false);
+    expect(r.success && r.data.whatsapp_opt_in).toBe(true);
   });
 
   it("is stored as E.164, matching Meta's sender id with a +", () => {
@@ -103,7 +103,7 @@ describe("booking form WhatsApp number", () => {
   });
 
   it("is optional for guests who don't use WhatsApp, and opt-in is dropped", () => {
-    const r = bookingRequestSchema.safeParse({ ...base, no_whatsapp: true, whatsapp_number: "", whatsapp_opt_in: true });
+    const r = bookingRequestSchema.safeParse({ ...base, no_whatsapp: true, whatsapp_number: "" });
     expect(r.success).toBe(true);
     expect(r.success && r.data.whatsapp_number).toBeNull();
     expect(r.success && r.data.whatsapp_opt_in).toBe(false);

@@ -44,7 +44,6 @@ export function RequestForm({
     guest_name: "",
     guest_email: "",
     whatsapp_number: "",
-    whatsapp_opt_in: false,
     no_whatsapp: false,
     guest_count: 1,
     room_slug: preselectedSlug || rooms[0]?.slug || "",
@@ -308,34 +307,24 @@ export function RequestForm({
               {errors.whatsapp_number ? (
                 <p className="text-xs text-red-600 mt-1">{errors.whatsapp_number}</p>
               ) : (
+                // Giving a number is the opt-in (lib/validation.ts), so this line must say so.
                 <p className="text-xs text-gray-500 mt-1">
-                  Include your country code. We use it to reach you about this booking.
+                  Include your country code. We&apos;ll message you on WhatsApp about this booking.
                 </p>
               )}
-              <label className="flex items-start gap-2.5 cursor-pointer mt-2">
-                <input
-                  type="checkbox"
-                  checked={form.whatsapp_opt_in}
-                  onChange={(e) => updateField("whatsapp_opt_in", e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="text-sm text-gray-700">
-                  Message me on WhatsApp about this booking.
-                </span>
-              </label>
             </>
           )}
-          {/* Kept quiet on purpose: WhatsApp is the main channel. */}
-          <label className="flex items-start gap-2 cursor-pointer mt-2">
+          <label className="flex items-center gap-2 cursor-pointer mt-2">
             <input
               type="checkbox"
               checked={form.no_whatsapp}
               onChange={(e) => updateField("no_whatsapp", e.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-gray-500 focus:ring-indigo-500"
+              className="h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
             />
-            <span className="text-xs text-gray-500">
-              I don&apos;t use WhatsApp
-              {form.no_whatsapp && " (we'll reach you by email only, so please watch your inbox)"}
+            <span className="text-sm text-gray-600">
+              {form.no_whatsapp
+                ? "I don't use WhatsApp. We'll reach you by email only."
+                : "I don't use WhatsApp"}
             </span>
           </label>
         </div>
