@@ -101,6 +101,18 @@ describe("booking form WhatsApp number", () => {
     expect(r.success).toBe(false);
     expect(!r.success && r.error.issues[0].path).toEqual(["whatsapp_number"]);
   });
+
+  it("is optional for guests who don't use WhatsApp, and opt-in is dropped", () => {
+    const r = bookingRequestSchema.safeParse({ ...base, no_whatsapp: true, whatsapp_number: "", whatsapp_opt_in: true });
+    expect(r.success).toBe(true);
+    expect(r.success && r.data.whatsapp_number).toBeNull();
+    expect(r.success && r.data.whatsapp_opt_in).toBe(false);
+  });
+
+  it("drops a number typed before ticking 'I don't use WhatsApp'", () => {
+    const r = bookingRequestSchema.safeParse({ ...base, no_whatsapp: true, whatsapp_number: "+44 7700 900123" });
+    expect(r.success && r.data.whatsapp_number).toBeNull();
+  });
 });
 
 describe("AI usage", () => {

@@ -25,16 +25,18 @@ export const bookingRequestSchema = z
       message: "Invalid check-out date",
     }),
     notes: z.string().max(1000, "Notes are too long").default(""),
-    // Required: how we reach the guest, and how the WhatsApp assistant
-    // recognises their chat. Stored as E.164.
+    // How we reach the guest, and how the WhatsApp assistant recognises
+    // their chat. Stored as E.164. Required unless the guest ticks
+    // "I don't use WhatsApp" (no_whatsapp); then we use email only.
+    no_whatsapp: z.boolean().default(false),
     whatsapp_number: z
-      .string({ required_error: "Please enter your WhatsApp number" })
+      .string()
       .max(40)
-      .refine((v) => v.trim() !== "", { message: "Please enter your WhatsApp number" })
+      .default("")
       .refine((v) => v.trim() === "" || normalizeE164(v) !== null, {
         message: "Enter your WhatsApp number with the country code, e.g. +44 7700 900123",
       })
-      .transform((v) => normalizeE164(v) as string),
+      .transform((v) => (v.trim() === "" ? null : (normalizeE164(v) as string))),
     // Consent for us to message first (the booking-received message).
     whatsapp_opt_in: z.boolean().default(false),
     bedding_prepaid: z.boolean().default(false),
@@ -50,6 +52,13 @@ export const bookingRequestSchema = z
       }),
     }),
   })
+  .refine((data) => data.no_whatsapp || data.whatsapp_number !== null, {
+    message: "Please enter your WhatsApp number",
+    path: ["whatsapp_number"],
+  })
+  .transform((data) =>
+    data.no_whatsapp ? { ...data, whatsapp_number: null, whatsapp_opt_in: false } : data,
+  )
   .refine(
     (data) => {
       const checkIn = new Date(data.check_in_date);

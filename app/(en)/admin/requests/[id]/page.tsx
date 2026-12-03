@@ -151,6 +151,16 @@ export default async function RequestDetailPage({ params }: Props) {
                   </dd>
                 </div>
               )}
+              {!request.whatsapp_number && request.locale !== "ko" && (
+                <div>
+                  <dt className="text-xs font-bold text-gray-500 uppercase">
+                    WhatsApp
+                  </dt>
+                  <dd className="text-sm text-gray-700 mt-1">
+                    WhatsApp 없음, 이메일로 연락
+                  </dd>
+                </div>
+              )}
               {request.whatsapp_number && (
                 <div>
                   <dt className="text-xs font-bold text-gray-500 uppercase">
