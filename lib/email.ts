@@ -24,6 +24,8 @@ interface BookingEmailData {
   breakdown: PricingBreakdown;
   /** Guest's booking verification link (lib/passport); guest email only. */
   verify_url?: string | null;
+  /** For the email log (admin request page). */
+  request_id?: string | null;
 }
 
 // "Now or later" verification block and the goshiwon note in the guest's
@@ -53,6 +55,7 @@ interface PaymentLinkEmailData {
   estimated_total: number;
   payment_url: string;
   payment_expires_at: string;
+  request_id?: string | null;
 }
 
 function renderRateRowsHtml(b: PricingBreakdown) {
@@ -228,7 +231,7 @@ export async function sendGuestConfirmation(data: BookingEmailData) {
     "Your booking request has been received — Seoul Goshiwon by Star Goshiwon";
   const html = buildGuestConfirmationHtml(data);
   const text = buildGuestConfirmationText(data);
-  await sendEmail(data.guest_email, subject, text, html);
+  await sendEmail(data.guest_email, subject, text, html, { kind: "booking_received", requestId: data.request_id });
 }
 
 export async function sendAdminNotification(data: BookingEmailData) {
@@ -271,7 +274,7 @@ ${data.notes ? `\n고객 메시지: ${data.notes}` : ""}
 
 확인하기: ${siteConfig.url}/admin/requests`;
 
-  await sendEmail(adminEmail, subject, text, html);
+  await sendEmail(adminEmail, subject, text, html, { kind: "admin_new_request", requestId: data.request_id });
 }
 
 export async function sendPaymentLinkEmail(data: PaymentLinkEmailData) {
@@ -322,7 +325,7 @@ This booking is not confirmed until payment is completed.
 Best regards,
 Seoul Goshiwon by Star Goshiwon`;
 
-  await sendEmail(data.guest_email, subject, text, html);
+  await sendEmail(data.guest_email, subject, text, html, { kind: "payment_link", requestId: data.request_id });
 }
 
 export async function sendPaymentConfirmedEmail(
@@ -358,7 +361,7 @@ Best regards,
 Seoul Goshiwon by Star Goshiwon`;
 
   await Promise.all([
-    sendEmail(data.guest_email, subject, text, html),
+    sendEmail(data.guest_email, subject, text, html, { kind: "payment_confirmed", requestId: data.request_id }),
     sendEmail(
       adminEmail,
       `예약 확정 - ${data.guest_name}님`,
@@ -372,6 +375,8 @@ Seoul Goshiwon by Star Goshiwon`;
 결제 금액: ${formatTotal(data.estimated_total)}
 
 확인하기: ${siteConfig.url}/admin/requests`,
+      undefined,
+      { kind: "admin_payment_confirmed", requestId: data.request_id },
     ),
   ]);
 }
@@ -382,6 +387,7 @@ interface RefundEmailData {
   room_name: string;
   refund_amount: number;
   is_deposit_refund: boolean;
+  request_id?: string | null;
 }
 
 export async function sendDepositRefundEmail(data: RefundEmailData) {
@@ -415,7 +421,7 @@ Best regards,
 Seoul Goshiwon by Star Goshiwon`;
 
   await Promise.all([
-    sendEmail(data.guest_email, subject, text, html),
+    sendEmail(data.guest_email, subject, text, html, { kind: "refund", requestId: data.request_id }),
     sendEmail(
       adminEmail,
       `환불 처리됨 - ${data.guest_name}님`,
@@ -427,6 +433,8 @@ Seoul Goshiwon by Star Goshiwon`;
 환불 금액: ${formatTotal(data.refund_amount)}
 
 확인하기: ${siteConfig.url}/admin/requests`,
+      undefined,
+      { kind: "admin_refund", requestId: data.request_id },
     ),
   ]);
 }
@@ -463,7 +471,42 @@ This personal link can be used once and is valid for 90 days.
 Best regards,
 Seoul Goshiwon by Star Goshiwon`;
 
-  await sendEmail(data.guest_email, subject, text, html);
+  await sendEmail(data.guest_email, subject, text, html, { kind: "review_request" });
+}
+
+/** What an email was for, so the admin pages can show whether it went out. */
+export interface EmailMeta {
+  kind: string;
+  requestId?: string | null;
+}
+
+// One row per automatic send in email_log: never the body (guest emails carry
+// verification and payment links), only who, what and whether it went out.
+// Emails the manager sends by hand are already in email_sends, so they pass no
+// meta and aren't logged twice. Logging never breaks sending.
+async function logEmail(row: {
+  meta?: EmailMeta;
+  to: string;
+  subject: string;
+  status: "sent" | "failed" | "not_configured";
+  error?: string;
+}) {
+  if (!row.meta) return;
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  try {
+    const { getSupabaseServiceClient } = await import("./supabase");
+    const { error } = await getSupabaseServiceClient().from("email_log").insert({
+      booking_request_id: row.meta.requestId ?? null,
+      kind: row.meta.kind,
+      recipient: row.to.slice(0, 500),
+      subject: row.subject.slice(0, 300),
+      status: row.status,
+      error: row.error ? row.error.slice(0, 1000) : null,
+    });
+    if (error) console.error("[email] log insert failed:", error.message);
+  } catch (err) {
+    console.error("[email] log failed:", err);
+  }
 }
 
 export async function sendEmail(
@@ -471,6 +514,7 @@ export async function sendEmail(
   subject: string,
   text: string,
   html?: string,
+  meta?: EmailMeta,
 ) {
   if (process.env.E2E_TEST_MODE === "true") {
     storeTestEmail({ to, subject, text, html: html ?? "" });
@@ -498,8 +542,10 @@ export async function sendEmail(
   }
 
   const config = getSmtpConfig();
+  const logged = { meta, to, subject };
 
   if (!config) {
+    await logEmail({ ...logged, status: "not_configured", error: "SMTP_HOST, SMTP_USER or SMTP_PASS is missing" });
     console.log("=== EMAIL (SMTP not configured) ===");
     console.log(`To: ${to}`);
     console.log(`Subject: ${subject}`);
@@ -531,6 +577,7 @@ export async function sendEmail(
         html,
       });
       console.log(`Email sent to ${to}: ${info.messageId}`);
+      await logEmail({ ...logged, status: "sent" });
     } else {
       console.log("[email] calling WorkerMailer.send", { to });
       // Force the ESM build so esbuild keeps `import ... from "cloudflare:sockets"`
@@ -545,9 +592,11 @@ export async function sendEmail(
         html,
       });
       console.log(`Email sent to ${to}`);
+      await logEmail({ ...logged, status: "sent" });
     }
   } catch (error) {
     console.error(`Failed to send email to ${to}:`, error);
+    await logEmail({ ...logged, status: "failed", error: error instanceof Error ? error.message : String(error) });
     throw error;
   }
 }
@@ -610,5 +659,5 @@ ${data.notes ? `\n요청 사항: ${data.notes}\n` : ""}
 
 관리자 화면: ${adminUrl}`;
 
-  await sendEmail(adminEmail, subject, text, html);
+  await sendEmail(adminEmail, subject, text, html, { kind: "admin_new_request", requestId: data.request_id });
 }

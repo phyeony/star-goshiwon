@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
     }
 
     const emailData = {
+      request_id: bookingRequest.id,
       guest_name: data.guest_name,
       guest_email: data.guest_email,
       room_name: room.name,

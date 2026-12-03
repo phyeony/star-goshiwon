@@ -49,6 +49,7 @@ function getPaymentEmailData(
     check_out_date: request.check_out_date,
     guest_count: request.guest_count,
     estimated_total: request.estimated_total,
+    request_id: request.id,
     ...extra,
   };
 }
@@ -240,6 +241,7 @@ function getConfirmedEmailData(request: BookingRequestWithRoom) {
     check_out_date: request.check_out_date,
     guest_count: request.guest_count,
     estimated_total: request.estimated_total,
+    request_id: request.id,
   };
 }
 
@@ -644,6 +646,7 @@ export async function refundBookingDeposit(input: {
     room_name: getRoomName(request),
     refund_amount: amount,
     is_deposit_refund: !fullyRefunded,
+    request_id: request.id,
   });
 
   const updated = await getBookingRequestById(request.id);

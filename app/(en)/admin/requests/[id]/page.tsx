@@ -12,6 +12,8 @@ import { BookingStatusBadge } from "@/components/status-badge";
 import { RequestActions } from "@/components/admin/request-actions";
 import { ReviewInviteButton } from "@/components/admin/review-invite-button";
 import { EmailHistory } from "@/components/admin/email-history";
+import { AutoEmailLog } from "@/components/admin/auto-email-log";
+import { getEmailLogForRequest } from "@/lib/email-log";
 import { RoomUnitAssignment } from "@/components/admin/room-unit-assignment";
 import { DocumentsCard } from "@/components/admin/documents-card";
 import { getDocumentTemplates } from "@/lib/documents/queries";
@@ -28,11 +30,12 @@ interface Props {
 
 export default async function RequestDetailPage({ params }: Props) {
   const { id } = await params;
-  const [request, templates, emailSends, documentTemplates] = await Promise.all([
+  const [request, templates, emailSends, documentTemplates, autoEmails] = await Promise.all([
     getBookingRequestById(id),
     getEmailTemplates(),
     getEmailSendsForRequest(id),
     getDocumentTemplates(),
+    getEmailLogForRequest(id),
   ]);
   if (!request) notFound();
 
@@ -367,6 +370,7 @@ export default async function RequestDetailPage({ params }: Props) {
             )}
           </div>
 
+          <AutoEmailLog rows={autoEmails} />
           <EmailHistory sends={emailSends} receives={emailReceives} />
         </div>
 
