@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { bookingRequestMessage, bookingWhatsAppUrl } from "./whatsapp-link";
+import { siteConfig } from "./site-data";
+
+const req = {
+  guest_name: "Alex Kim",
+  guest_email: "alex@example.com",
+  room_name: "Economy Room",
+  check_in_date: "2026-12-09",
+  check_out_date: "2026-12-30",
+  guest_count: 1,
+  bedding_prepaid: true,
+  notes: "Arriving late, around 10 PM",
+};
+
+describe("booking WhatsApp link", () => {
+  it("writes out everything from the form", () => {
+    const m = bookingRequestMessage(req);
+    expect(m).toContain("Name: Alex Kim");
+    expect(m).toContain("Email: alex@example.com");
+    expect(m).toContain("Room: Economy Room");
+    expect(m).toContain("Check-out: 2026-12-30 (21 nights)");
+    expect(m).toContain("Bedding set: Yes");
+    expect(m).toContain("Notes: Arriving late, around 10 PM");
+  });
+
+  it("leaves out empty notes", () => {
+    expect(bookingRequestMessage({ ...req, notes: "  " })).not.toContain("Notes:");
+  });
+
+  it("prefills the chat when the business number is set", () => {
+    const url = bookingWhatsAppUrl(req, "+82 10-0000-0000");
+    expect(url.startsWith("https://wa.me/821000000000?text=")).toBe(true);
+    expect(decodeURIComponent(url.split("text=")[1])).toContain("Room: Economy Room");
+  });
+
+  it("falls back to the short link without a number", () => {
+    expect(bookingWhatsAppUrl(req, "")).toBe(siteConfig.whatsapp);
+  });
+});
