@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BotStateControl, QuickReplies, ResendButton, RunActions, SimulatorComposer, TestBookingLink } from "@/components/admin/whatsapp-controls";
+import { BotStateControl, QuickReplies, ResendButton, ResetChatButton, RunActions, SimulatorComposer, TestBookingLink } from "@/components/admin/whatsapp-controls";
 import {
   datesToCheck,
   freeRoomsFor,
@@ -13,7 +13,7 @@ import {
 import { CATEGORY_LABEL, MEN_ONLY_LABEL, OUTCOME_LABEL, SENDER_LABEL, reasonLabel } from "@/lib/whatsapp/admin-labels";
 import { estimateCostUsd } from "@/lib/whatsapp-agent/model-prices";
 import { QUICK_REPLIES, canSendText } from "@/lib/whatsapp/quick-replies";
-import { isSimulatedPhone } from "@/lib/whatsapp/simulator";
+import { isSimulatedPhone, simulatorEnabled } from "@/lib/whatsapp/simulator";
 import { WhatsAppOutageBanner } from "../banner";
 
 // "토큰 1,234+210 (약 $0.0002)", or "" when the model wasn't called.
@@ -127,6 +127,12 @@ export default async function WhatsAppChatPage({ params }: { params: Promise<{ i
           <h2 className="font-bold text-gray-900">AI 답변</h2>
           <BotStateControl conversationId={c.id} botState={c.bot_state} pausedUntil={c.paused_until} />
         </div>
+        {simulatorEnabled() && (
+          <div className="bg-white rounded-2xl shadow-sm border border-red-200 p-5 space-y-3">
+            <h2 className="font-bold text-gray-900">테스트용 초기화</h2>
+            <ResetChatButton conversationId={c.id} />
+          </div>
+        )}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-3">
           <h2 className="font-bold text-gray-900">빠른 답장</h2>
           <QuickReplies

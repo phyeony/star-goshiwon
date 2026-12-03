@@ -602,3 +602,70 @@ export function TestBookingLink({
     </div>
   );
 }
+
+/**
+ * Staging only: wipes this chat so the next message from the number is
+ * handled as a brand-new guest. Two taps, so it can't happen by accident.
+ */
+export function ResetChatButton({ conversationId }: { conversationId: string }) {
+  const router = useRouter();
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function reset() {
+    setBusy(true);
+    setError("");
+    const res = await fetch("/api/admin/whatsapp/reset", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId }),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError("초기화하지 못했습니다. 다시 시도해 주세요.");
+      setArmed(false);
+      return;
+    }
+    router.push("/admin/whatsapp");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-gray-600">
+        이 번호의 대화 기록과 AI 실행 기록을 모두 지웁니다. 다음 메시지부터 AI가 처음 연락한 손님으로 대합니다.
+        예약 요청은 그대로 남습니다.
+      </p>
+      {armed ? (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={reset}
+            className={`${btn} border-red-300 bg-red-600 text-white hover:bg-red-700`}
+          >
+            {busy ? "초기화 중…" : "정말 초기화"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setArmed(false)}
+            className={`${btn} border-gray-300 bg-white text-gray-700 hover:bg-gray-50`}
+          >
+            취소
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setArmed(true)}
+          className={`${btn} border-red-300 bg-white text-red-700 hover:bg-red-50`}
+        >
+          대화 초기화 (staging 전용)
+        </button>
+      )}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
