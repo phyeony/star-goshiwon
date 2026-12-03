@@ -1,8 +1,10 @@
+import { devOnly } from "@/lib/dev-only";
 import { PassportCard } from "@/components/admin/passport-card";
 
 // Dev-only preview of the admin request page's passport card, in its three
 // states. Buttons call real admin routes, so they only work with a real request.
 export default function PassportCardPreview() {
+  devOnly();
   const id = "00000000-0000-0000-0000-000000000000";
   const log = [
     { action: "view", actor: "manager@example.com", at: "2026-11-24T05:10:00Z" },

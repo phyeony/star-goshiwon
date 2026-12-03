@@ -6,6 +6,10 @@ import { RequestSuccess } from "@/components/request-success";
 
 export const metadata: Metadata = {
   title: "Request Sent",
+  // Per-guest page (their details and our WhatsApp number): never indexed,
+  // and no Referer to other sites.
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
 };
 
 export default async function SuccessPage({
