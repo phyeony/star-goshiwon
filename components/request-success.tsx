@@ -141,6 +141,8 @@ export function RequestSuccess({
           Request Sent!
         </h1>
 
+        {summary}
+
         {request.whatsapp_number ? (
           <>
             <p className="mb-4 text-base font-medium text-gray-700">
@@ -164,7 +166,6 @@ export function RequestSuccess({
                 Contact us on WhatsApp
               </WhatsAppOpenButton>
             </div>
-            {summary}
             <VerifyNowCard requestId={request.id} email={request.guest_email} step={2} showLaterTag />
           </>
         ) : (
@@ -177,7 +178,6 @@ export function RequestSuccess({
               </WhatsAppOpenButton>{" "}
               and we can help you faster.
             </p>
-            {summary}
           </>
         )}
 
@@ -186,8 +186,9 @@ export function RequestSuccess({
             <strong>This is not a confirmed booking yet.</strong>{" "}
             {request.whatsapp_number ? (
               <>
-                We&apos;ll confirm it once both steps above are done. We&apos;ll
-                also email updates to <strong>{request.guest_email}</strong>.
+                We&apos;ll confirm it after we chat on WhatsApp and your
+                verification is done. We&apos;ll also email updates to{" "}
+                <strong>{request.guest_email}</strong>.
               </>
             ) : (
               <>
