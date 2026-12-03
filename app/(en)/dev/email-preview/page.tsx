@@ -1,5 +1,9 @@
 import { devOnly } from "@/lib/dev-only";
-import { buildGuestConfirmationHtml, buildGuestConfirmationText } from "@/lib/email";
+import {
+  buildGuestConfirmationHtml,
+  buildGuestConfirmationText,
+  guestConfirmationSubject,
+} from "@/lib/email";
 import { calculateEstimate, deriveTier } from "@/lib/pricing";
 
 const sampleBreakdown = calculateEstimate(
@@ -20,12 +24,20 @@ const sample = {
   bedding_prepaid: true,
   notes: "Hi! I'd like to arrive around 3pm. Is early check-in possible?",
   breakdown: sampleBreakdown,
+  verify_url: "https://example.com/verify/sample",
 };
 
-export default function EmailPreviewPage() {
+// ?wa=0 previews the email for a guest who ticked "I don't use WhatsApp".
+export default async function EmailPreviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ wa?: string }>;
+}) {
   devOnly();
-  const html = buildGuestConfirmationHtml(sample);
-  const text = buildGuestConfirmationText(sample);
+  const { wa } = await searchParams;
+  const data = { ...sample, has_whatsapp: wa !== "0" };
+  const html = buildGuestConfirmationHtml(data);
+  const text = buildGuestConfirmationText(data);
 
   return (
     <div className="min-h-screen bg-gray-100 py-10">
@@ -33,6 +45,9 @@ export default function EmailPreviewPage() {
         <h1 className="text-2xl font-bold text-gray-900 mb-2">
           Email Preview — Guest Confirmation
         </h1>
+        <p className="text-sm font-medium text-gray-700 mb-1">
+          Subject: {guestConfirmationSubject(data)}
+        </p>
         <p className="text-sm text-gray-500 mb-6">
           Rendered with sample booking data. Edit{" "}
           <code className="bg-gray-200 px-1 rounded">lib/email.ts</code> to change
