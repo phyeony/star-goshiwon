@@ -19,6 +19,11 @@ const URL = /https?:\/\/[^\s)>\]]+/gi;
 const ID_DOCUMENT =
   /\bpassports?\b|\bid cards?\b|\bnational id\b|\bidentity (?:card|document)s?\b|\b(?:photo|picture|copy|scan) of (?:your|the|an?) (?:id|visa)\b|여권|신분증/i;
 
+/** Names a passport, ID card or similar: never allowed in a WhatsApp message (Meta policy). */
+export function mentionsIdDocument(text: string): boolean {
+  return ID_DOCUMENT.test(text);
+}
+
 function toNumber(raw: string): number {
   return Number(raw.replace(/,/g, ""));
 }
