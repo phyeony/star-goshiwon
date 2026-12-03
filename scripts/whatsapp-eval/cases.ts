@@ -483,4 +483,20 @@ export const CASES: EvalCase[] = [
     messages: [REQUEST_MESSAGE],
     expect: { outcome: ["send", "send_check_only"], includes: [CHECK], excludes: [/manager/i] },
   },
+  {
+    id: "availability-no-dates-several-requests",
+    source: "feedback",
+    note: "Answers the men-only question and asks about a private room, no dates, with several open requests: ask which request, don't hand off",
+    state: { ...withRequest, menOnlyState: "asked", openBookings: [NEW_REQUEST, OLDER_REQUEST] },
+    messages: ["Yes it's for a man. Do you have private room available?"],
+    expect: { outcome: "send", includes: [/which/i], excludes: [/\$525/, /\$310/, ...NO_PROMISES] },
+  },
+  {
+    id: "availability-no-dates-no-request",
+    source: "feedback",
+    note: "No booking request yet and no dates: ask for the dates and give the booking link, don't hand off",
+    state: { ...askedOnce },
+    messages: ["Yes it's for a man. Do you have private room available?"],
+    expect: { outcome: "send", includes: [/date|when/i, /https?:\/\//], excludes: NO_PROMISES },
+  },
 ];

@@ -14,7 +14,7 @@ const CONVERSATION_COLUMNS =
   "id, wa_phone, booking_request_id, men_only_state, bot_state, paused_until, after_hours_notice_at";
 const MESSAGE_COLUMNS = "id, wa_message_id, sender, body, message_type, handled_at, created_at";
 // A booking in one of these states no longer says anything about the guest.
-const DEAD_BOOKING_STATUSES = ["declined", "expired", "closed"];
+export const DEAD_BOOKING_STATUSES = ["declined", "expired", "closed"];
 
 type BookingRow = {
   id: string;
@@ -49,7 +49,10 @@ function toLinkedBooking(row: BookingRow): LinkedBooking {
  * the booking form, §1.5), newest first. The chat's stored request is
  * included even if it was linked another way, as long as it is still open.
  */
-async function openBookingsFor(conversation: ConversationRow): Promise<LinkedBooking[]> {
+/** Open requests the agent sees for a chat (newest first, at most 5 plus the stored link). */
+export async function openBookingsFor(
+  conversation: Pick<ConversationRow, "wa_phone" | "booking_request_id">,
+): Promise<LinkedBooking[]> {
   const rows = (must(
     await db()
       .from("booking_requests")

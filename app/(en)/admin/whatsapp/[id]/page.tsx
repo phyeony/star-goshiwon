@@ -15,6 +15,7 @@ import { estimateCostUsd } from "@/lib/whatsapp-agent/model-prices";
 import { canSendText, renderQuickReply, sendsVerificationLink } from "@/lib/whatsapp/quick-replies";
 import { listQuickReplies } from "@/lib/whatsapp/quick-reply-store";
 import { isSimulatedPhone, simulatorEnabled } from "@/lib/whatsapp/simulator";
+import { openBookingsFor } from "@/lib/whatsapp/store";
 import { WhatsAppOutageBanner } from "../banner";
 
 // "토큰 1,234+210 (약 $0.0002)", or "" when the model wasn't called.
@@ -72,6 +73,8 @@ export default async function WhatsAppChatPage({ params }: { params: Promise<{ i
   const { conversation: c, messages, runs, booking } = detail;
   const wantsDocument = runs.some((r) => r.outcome === "send_document_pending");
   const dates = datesToCheck(runs, booking);
+  // The same list the agent gets as OPEN BOOKING REQUESTS, for debugging.
+  const openBookings = await openBookingsFor(c);
   const freeRooms = dates ? await freeRoomsFor(dates.checkIn, dates.checkOut, dates.roomSlug) : null;
   const lastGuest = [...messages].reverse().find((m) => m.sender === "guest");
   const windowOpen = canSendText(lastGuest?.sent_at ?? null);
@@ -144,7 +147,7 @@ export default async function WhatsAppChatPage({ params }: { params: Promise<{ i
         {simulatorEnabled() && (
           <div className="bg-white rounded-2xl shadow-sm border border-red-200 p-5 space-y-3">
             <h2 className="font-bold text-gray-900">테스트용 초기화</h2>
-            <ResetChatButton conversationId={c.id} />
+            <ResetChatButton conversationId={c.id} openRequests={openBookings.length} />
           </div>
         )}
         {/* Phones use the bar at the bottom (QuickReplyBar). */}
@@ -174,6 +177,32 @@ export default async function WhatsAppChatPage({ params }: { params: Promise<{ i
           ) : (
             <p className="text-gray-500">연결된 예약 없음 (예약 폼의 WhatsApp 번호로 자동 연결됩니다)</p>
           )}
+          <div className="border-t border-gray-100 pt-2">
+            <p className="font-medium text-gray-700">AI가 보는 예약 요청 ({openBookings.length}개)</p>
+            {openBookings.length === 0 ? (
+              <p className="text-gray-500">없음: AI는 아직 예약 요청을 안 보낸 손님으로 대합니다.</p>
+            ) : (
+              <ul className="mt-1 space-y-1">
+                {openBookings.map((b, i) => (
+                  <li key={b.id ?? i} className="text-gray-700">
+                    <span className="font-mono text-xs text-gray-500">{String.fromCharCode(65 + i)}</span>{" "}
+                    {b.id ? (
+                      <Link href={`/admin/requests/${b.id}`} className="text-indigo-700 hover:text-indigo-800">
+                        {b.room_name ?? "객실"} {b.check_in_date} – {b.check_out_date}
+                      </Link>
+                    ) : (
+                      `${b.room_name ?? "객실"} ${b.check_in_date} – ${b.check_out_date}`
+                    )}{" "}
+                    <span className="text-gray-500">
+                      · {b.status}
+                      {b.estimated_total !== undefined && ` · $${b.estimated_total}`}
+                      {b.verified !== undefined && (b.verified ? " · 인증 완료" : " · 인증 전")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {!isTest && (
           <a
             href={`https://wa.me/${c.wa_phone}`}
