@@ -8,6 +8,8 @@ import posthog from "posthog-js";
 import { trackGaEvent } from "@/lib/ga";
 import type { Room } from "@/lib/types";
 import { DateRangePicker } from "@/components/date-range-picker";
+import { CountryCodePicker } from "@/components/country-code-picker";
+import { countryByIso, countryFromLocale, joinPhone } from "@/lib/country-codes";
 import { MIN_STAY_NIGHTS } from "@/lib/validation";
 import { prefillDates } from "@/lib/prefill";
 import {
@@ -44,6 +46,7 @@ export function RequestForm({
     guest_name: "",
     guest_email: "",
     whatsapp_number: "",
+    whatsapp_country: "",
     no_whatsapp: false,
     guest_count: 1,
     room_slug: preselectedSlug || rooms[0]?.slug || "",
@@ -70,6 +73,9 @@ export function RequestForm({
     if (dates) {
       setForm((prev) => ({ ...prev, check_in_date: dates.checkIn, check_out_date: dates.checkOut }));
     }
+    // Start the country code from the browser's region (en-GB → +44).
+    const guess = countryFromLocale(navigator.language);
+    if (guess) setForm((prev) => (prev.whatsapp_country ? prev : { ...prev, whatsapp_country: guess }));
   }, []);
 
   useEffect(() => {
@@ -152,7 +158,10 @@ export function RequestForm({
       const res = await fetch("/api/booking-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          whatsapp_number: joinPhone(countryByIso(form.whatsapp_country), form.whatsapp_number),
+        }),
       });
 
       const data = await res.json();
@@ -294,22 +303,28 @@ export function RequestForm({
         <div>
           {!form.no_whatsapp && (
             <>
-              <input
-                type="tel"
-                id="whatsapp_number"
-                placeholder="WhatsApp number, e.g. +44 7700 900123"
-                autoComplete="tel"
-                value={form.whatsapp_number}
-                onChange={(e) => updateField("whatsapp_number", e.target.value)}
-                className="block w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                required
-              />
+              <div className="flex gap-2">
+                <CountryCodePicker
+                  value={form.whatsapp_country}
+                  onChange={(iso) => updateField("whatsapp_country", iso)}
+                />
+                <input
+                  type="tel"
+                  id="whatsapp_number"
+                  placeholder="WhatsApp number"
+                  autoComplete="tel-national"
+                  value={form.whatsapp_number}
+                  onChange={(e) => updateField("whatsapp_number", e.target.value)}
+                  className="block w-full min-w-0 border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  required
+                />
+              </div>
               {errors.whatsapp_number ? (
                 <p className="text-xs text-red-600 mt-1">{errors.whatsapp_number}</p>
               ) : (
                 // Giving a number is the opt-in (lib/validation.ts), so this line must say so.
                 <p className="text-xs text-gray-500 mt-1">
-                  Include your country code. We&apos;ll message you on WhatsApp about this booking.
+                  We&apos;ll message you on WhatsApp about this booking.
                 </p>
               )}
             </>

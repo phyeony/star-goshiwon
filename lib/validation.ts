@@ -34,7 +34,7 @@ export const bookingRequestSchema = z
       .max(40)
       .default("")
       .refine((v) => v.trim() === "" || normalizeE164(v) !== null, {
-        message: "Enter your WhatsApp number with the country code, e.g. +44 7700 900123",
+        message: "Please choose your country code and check your WhatsApp number",
       })
       .transform((v) => (v.trim() === "" ? null : (normalizeE164(v) as string))),
     bedding_prepaid: z.boolean().default(false),
