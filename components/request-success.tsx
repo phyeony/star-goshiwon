@@ -120,28 +120,26 @@ export function RequestSuccess({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
       <div className="max-w-xl mx-auto text-center">
-        {/* The heading text is centred; the check hangs off its left edge. */}
-        <div className="relative mx-auto mb-6 w-fit">
-          <div className="absolute right-full top-1/2 mr-3 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-green-100">
-            <svg
-              className="h-6 w-6 text-green-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.5}
-                d="M5 13l4 4L19 7"
-              />
-            </svg>
-          </div>
-          <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
-            Request Sent!
-          </h1>
+        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+          <svg
+            className="w-8 h-8 text-green-600"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M5 13l4 4L19 7"
+            />
+          </svg>
         </div>
+
+        <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight mb-4">
+          Request Sent!
+        </h1>
 
         {summary}
 
