@@ -1,3 +1,4 @@
+import { devOnly } from "@/lib/dev-only";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HERO_VARIANTS } from "@/components/dev/hero-variants";
@@ -11,6 +12,7 @@ export default async function DevHomeVariantPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  devOnly();
   const { slug } = await params;
   const variant = HERO_VARIANTS.find((v) => v.slug === slug);
   if (!variant) notFound();

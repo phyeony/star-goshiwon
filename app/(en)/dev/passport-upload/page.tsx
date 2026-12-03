@@ -1,3 +1,4 @@
+import { devOnly } from "@/lib/dev-only";
 import type { Metadata } from "next";
 import { PassportUploadPage } from "@/components/passport-upload/passport-upload-page";
 
@@ -13,6 +14,7 @@ export default async function PassportUploadPreview({
 }: {
   searchParams: Promise<{ state?: string }>;
 }) {
+  devOnly();
   const { state } = await searchParams;
   return (
     <PassportUploadPage

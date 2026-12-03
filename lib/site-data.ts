@@ -9,10 +9,6 @@ export const siteConfig = {
   email: "stargoshiwon.seoul@gmail.com",
   phone: "+82-10-1234-5678",
   whatsapp: "https://wa.me/message/7FRHDMTCDZPPF1",
-  // Business WhatsApp number, international format. When set, "message us"
-  // links after a booking request open with the request already typed
-  // (lib/whatsapp-link.ts); when empty they fall back to the short link above.
-  whatsappNumber: "",
   kakao: "https://pf.kakao.com/seoulstay",
   address: "64, Manyang-ro 12ga-gil, Dongjak-gu, Seoul, Republic of Korea",
   mapUrl: "https://www.google.com/maps/place/%EC%8A%A4%ED%83%80%EA%B3%A0%EC%8B%9C%EC%9B%90stargoshiwon/@37.5113087,126.9483812,17z/data=!3m1!4b1!4m10!3m9!1s0x357c9f6736793a2b:0x7f3263912b31aa4c!5m3!1s2026-05-10!4m1!1i2!8m2!3d37.5113087!4d126.9483812!16s%2Fg%2F11k3n5dk8k",

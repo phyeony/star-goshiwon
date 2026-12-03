@@ -1,3 +1,4 @@
+import { devOnly } from "@/lib/dev-only";
 import { buildGuestConfirmationHtml, buildGuestConfirmationText } from "@/lib/email";
 import { calculateEstimate, deriveTier } from "@/lib/pricing";
 
@@ -22,6 +23,7 @@ const sample = {
 };
 
 export default function EmailPreviewPage() {
+  devOnly();
   const html = buildGuestConfirmationHtml(sample);
   const text = buildGuestConfirmationText(sample);
 
