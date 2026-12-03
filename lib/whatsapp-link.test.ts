@@ -38,3 +38,21 @@ describe("booking WhatsApp link", () => {
     expect(bookingWhatsAppUrl(req, "")).toBe(siteConfig.whatsapp);
   });
 });
+
+describe("confirmation email WhatsApp button", async () => {
+  const { buildGuestConfirmationHtml } = await import("./email");
+  const data = {
+    ...req,
+    estimated_total: 385,
+    breakdown: { nights: 21, nightlyRate: 15, nightsSubtotal: 315, totalSaving: 0, savingLabel: "", total: 385 } as never,
+    notes: "",
+  };
+  it("is there for guests with WhatsApp", () => {
+    expect(buildGuestConfirmationHtml(data)).toContain("Contact us on WhatsApp");
+  });
+  it("is left out for guests who don't use WhatsApp", () => {
+    const html = buildGuestConfirmationHtml({ ...data, has_whatsapp: false });
+    expect(html).not.toContain("Contact us on WhatsApp");
+    expect(html).toContain("contact you by email");
+  });
+});

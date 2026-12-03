@@ -68,6 +68,8 @@ export default async function SuccessPage({
           Request Sent!
         </h1>
 
+        {/* Not for guests who ticked "I don't use WhatsApp" (no number stored). */}
+        {request.whatsapp_number && (
         <div className="bg-green-50 border border-green-200 rounded-2xl p-6 mb-6">
           <p className="text-base text-gray-800">
             To finish your booking, message us on WhatsApp. Your request
@@ -94,6 +96,7 @@ export default async function SuccessPage({
             Contact us on WhatsApp
           </a>
         </div>
+        )}
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 text-left mb-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">
