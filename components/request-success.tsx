@@ -33,6 +33,90 @@ export function RequestSuccess({
     bedding_prepaid: request.bedding_prepaid,
     notes: request.notes,
   });
+  const summary = (
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 text-left mb-6">
+      <h2 className="text-lg font-semibold text-gray-900 mb-4">
+        Request Summary
+      </h2>
+      <dl className="space-y-3">
+        <div className="flex justify-between">
+          <dt className="text-sm text-gray-500">Room</dt>
+          <dd className="text-sm font-medium text-gray-900">
+            {request.rooms?.name || request.room_slug}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-sm text-gray-500">Check-in</dt>
+          <dd className="text-sm font-medium text-gray-900">
+            {request.check_in_date}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-sm text-gray-500">Check-out</dt>
+          <dd className="text-sm font-medium text-gray-900">
+            {request.check_out_date}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-sm text-gray-500">Guests</dt>
+          <dd className="text-sm font-medium text-gray-900">
+            {request.guest_count}
+          </dd>
+        </div>
+        {breakdown && breakdown.nights > 0 && (
+          <div className="flex justify-between border-t border-gray-100 pt-3">
+            <dt className="text-sm text-gray-500">
+              {breakdown.nights} night{breakdown.nights > 1 ? "s" : ""} ×{" "}
+              {formatUSD(breakdown.nightlyRate)}
+            </dt>
+            <dd className="text-sm font-medium text-gray-900">
+              {formatUSD(breakdown.nightsSubtotal)}
+            </dd>
+          </div>
+        )}
+        {breakdown && breakdown.totalSaving > 0 && (
+          <div className="flex justify-between">
+            <dt className="text-sm text-green-700">
+              {breakdown.savingLabel}
+            </dt>
+            <dd className="text-sm font-medium text-green-700">
+              −{formatUSD(breakdown.totalSaving)}
+            </dd>
+          </div>
+        )}
+        {request.bedding_prepaid && (
+          <div className="flex justify-between">
+            <dt className="text-sm text-gray-500">Bedding set</dt>
+            <dd className="text-sm font-medium text-gray-900">
+              $15 prepaid
+            </dd>
+          </div>
+        )}
+        <div className="flex justify-between">
+          <dt className="text-sm text-gray-500">Refundable deposit</dt>
+          <dd className="text-sm font-medium text-gray-900">
+            {formatUSD(DEPOSIT_USD)} prepaid
+          </dd>
+        </div>
+        <div className="flex justify-between border-t border-gray-200 pt-3">
+          <dt className="text-sm font-semibold text-gray-900">
+            Total to prepay
+          </dt>
+          <dd className="text-sm font-bold text-gray-900">
+            {formatUSD(request.estimated_total)}
+            <span className="ml-2 font-normal text-gray-500">
+              {formatApproxKRW(request.estimated_total)}
+            </span>
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-xs text-gray-500">
+        The {formatUSD(DEPOSIT_USD)} deposit is refunded via PayPal at the
+        end of your stay if the room is left undamaged.
+      </p>
+    </div>
+  );
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
       <div className="max-w-xl mx-auto text-center">
@@ -62,11 +146,10 @@ export function RequestSuccess({
             <p className="mb-4 text-base font-medium text-gray-700">
               Two steps to finish your booking:
             </p>
-            <VerifyNowCard requestId={request.id} email={request.guest_email} step={1} showLaterTag />
             <div className="bg-green-50 border border-green-200 rounded-2xl p-6 text-left mb-6">
               <h2 className="flex items-center gap-3 text-lg font-semibold text-green-900">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-green-600 text-sm font-bold text-white">
-                  2
+                  1
                 </span>
                 Message us on WhatsApp
               </h2>
@@ -81,6 +164,8 @@ export function RequestSuccess({
                 Contact us on WhatsApp
               </WhatsAppOpenButton>
             </div>
+            {summary}
+            <VerifyNowCard requestId={request.id} email={request.guest_email} step={2} showLaterTag />
           </>
         ) : (
           <>
@@ -92,97 +177,25 @@ export function RequestSuccess({
               </WhatsAppOpenButton>{" "}
               and we can help you faster.
             </p>
+            {summary}
           </>
         )}
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 text-left mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            Request Summary
-          </h2>
-          <dl className="space-y-3">
-            <div className="flex justify-between">
-              <dt className="text-sm text-gray-500">Room</dt>
-              <dd className="text-sm font-medium text-gray-900">
-                {request.rooms?.name || request.room_slug}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-sm text-gray-500">Check-in</dt>
-              <dd className="text-sm font-medium text-gray-900">
-                {request.check_in_date}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-sm text-gray-500">Check-out</dt>
-              <dd className="text-sm font-medium text-gray-900">
-                {request.check_out_date}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-sm text-gray-500">Guests</dt>
-              <dd className="text-sm font-medium text-gray-900">
-                {request.guest_count}
-              </dd>
-            </div>
-            {breakdown && breakdown.nights > 0 && (
-              <div className="flex justify-between border-t border-gray-100 pt-3">
-                <dt className="text-sm text-gray-500">
-                  {breakdown.nights} night{breakdown.nights > 1 ? "s" : ""} ×{" "}
-                  {formatUSD(breakdown.nightlyRate)}
-                </dt>
-                <dd className="text-sm font-medium text-gray-900">
-                  {formatUSD(breakdown.nightsSubtotal)}
-                </dd>
-              </div>
-            )}
-            {breakdown && breakdown.totalSaving > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-sm text-green-700">
-                  {breakdown.savingLabel}
-                </dt>
-                <dd className="text-sm font-medium text-green-700">
-                  −{formatUSD(breakdown.totalSaving)}
-                </dd>
-              </div>
-            )}
-            {request.bedding_prepaid && (
-              <div className="flex justify-between">
-                <dt className="text-sm text-gray-500">Bedding set</dt>
-                <dd className="text-sm font-medium text-gray-900">
-                  $15 prepaid
-                </dd>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <dt className="text-sm text-gray-500">Refundable deposit</dt>
-              <dd className="text-sm font-medium text-gray-900">
-                {formatUSD(DEPOSIT_USD)} prepaid
-              </dd>
-            </div>
-            <div className="flex justify-between border-t border-gray-200 pt-3">
-              <dt className="text-sm font-semibold text-gray-900">
-                Total to prepay
-              </dt>
-              <dd className="text-sm font-bold text-gray-900">
-                {formatUSD(request.estimated_total)}
-                <span className="ml-2 font-normal text-gray-500">
-                  {formatApproxKRW(request.estimated_total)}
-                </span>
-              </dd>
-            </div>
-          </dl>
-          <p className="mt-3 text-xs text-gray-500">
-            The {formatUSD(DEPOSIT_USD)} deposit is refunded via PayPal at the
-            end of your stay if the room is left undamaged.
-          </p>
-        </div>
-
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
           <p className="text-sm text-yellow-800">
-            <strong>This is not a confirmed booking.</strong> We will review
-            availability and contact you via email at{" "}
-            <strong>{request.guest_email}</strong> within{" "}
-            {siteConfig.responseTime}.
+            <strong>This is not a confirmed booking yet.</strong>{" "}
+            {request.whatsapp_number ? (
+              <>
+                We&apos;ll confirm it once both steps above are done. We&apos;ll
+                also email updates to <strong>{request.guest_email}</strong>.
+              </>
+            ) : (
+              <>
+                We will review availability and contact you via email at{" "}
+                <strong>{request.guest_email}</strong> within{" "}
+                {siteConfig.responseTime}.
+              </>
+            )}
           </p>
         </div>
 
