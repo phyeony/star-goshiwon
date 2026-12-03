@@ -59,8 +59,8 @@ function nextStepsHtml(data: BookingEmailData): string {
   const wa = bookingWhatsAppUrl(data);
   if (data.has_whatsapp === false) {
     return `${data.verify_url ? verifyBlockHtml(data.verify_url) : ""}
-    <p style="font-size: 15px;">We'll contact you by email about availability, payment, and any questions about your stay. Just reply to this email if you have questions.</p>
-    <p style="font-size: 14px; color: #374151;">Have WhatsApp after all? <a href="${wa}" style="color: #15803d;">Message us on WhatsApp</a> and we can help you faster.</p>`;
+    <p style="margin: 16px 0; font-size: 15px; line-height: 1.6;">We'll contact you by email about availability, payment, and any questions about your stay. Just reply to this email if you have questions.</p>
+    <p style="margin: 16px 0; font-size: 14px; line-height: 1.6; color: #374151;">Have WhatsApp after all? <a href="${wa}" style="color: #15803d;">Message us on WhatsApp</a> and we can help you faster.</p>`;
   }
   if (!data.verify_url) return whatsappBlockHtml(wa);
   return `<p style="margin: 24px 0 0; font-size: 16px; font-weight: 600; color: #374151;">Two steps to finish your booking:</p>
@@ -81,7 +81,7 @@ function notConfirmedHtml(data: BookingEmailData): string {
 function goshiwonNoteHtml(): string {
   return goshiwonIntro(siteConfig.url)
     .split("\n\n")
-    .map((p) => `<p style="font-size: 14px; color: #374151;">${p.replace(siteConfig.url + "/guides/what-is-a-goshiwon", `<a href="${siteConfig.url}/guides/what-is-a-goshiwon" style="color: #4f46e5;">${siteConfig.url}/guides/what-is-a-goshiwon</a>`)}</p>`)
+    .map((p) => `<p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #374151;">${p.replace(siteConfig.url + "/guides/what-is-a-goshiwon", `<a href="${siteConfig.url}/guides/what-is-a-goshiwon" style="color: #4f46e5;">${siteConfig.url}/guides/what-is-a-goshiwon</a>`)}</p>`)
     .join("\n");
 }
 
@@ -219,7 +219,7 @@ export function buildGuestConfirmationHtml(data: BookingEmailData) {
 
     ${goshiwonNoteHtml()}
 
-    <p style="margin: 16px 0; font-size: 13px; color: #6b7280;">By submitting this request and completing the PayPal payment, you reaffirm the <a href="${siteConfig.url}/policies" style="color: #4f46e5;">booking &amp; house policies</a>, including the men-only restriction, 7-day minimum stay, and cancellation terms.</p>
+    <p style="margin: 16px 0; font-size: 13px; line-height: 1.6; color: #6b7280;">By submitting this request and completing the PayPal payment, you reaffirm the <a href="${siteConfig.url}/policies" style="color: #4f46e5;">booking &amp; house policies</a>, including the men-only restriction, 7-day minimum stay, and cancellation terms.</p>
 
 
     <p style="font-size: 16px; margin-top: 24px;">
