@@ -27,6 +27,8 @@ function setup(opts: {
   claimFails?: boolean;
   sendFails?: boolean;
   saveRunFails?: boolean;
+  openBookings?: import("@/lib/whatsapp-agent/types").LinkedBooking[];
+  makeVerifyLink?: ProcessDeps["makeVerifyLink"];
 }) {
   const now = opts.now ?? NOON_KST;
   const ago = (s: number) => new Date(now.getTime() - s * 1000).toISOString();
@@ -76,7 +78,10 @@ function setup(opts: {
       return messages.filter((m) => m.sender === "guest" && !m.handled_at);
     },
     async getLinkedBooking() {
-      return null;
+      return opts.openBookings?.[0] ?? null;
+    },
+    async getOpenBookings() {
+      return opts.openBookings ?? [];
     },
     async updateConversation(_id, patch) {
       conversation = { ...conversation, ...patch };
@@ -121,6 +126,7 @@ function setup(opts: {
   const deps: ProcessDeps = {
     store,
     now: () => now,
+    makeVerifyLink: opts.makeVerifyLink,
     makeLlm: () => llm,
     sender: {
       async sendText(_to, text) {
@@ -276,5 +282,49 @@ describe("processConversation", () => {
     const t = setup({ messages: [{ body: "Where are you?", created_at: old }] });
     const r = await processConversation(t.deps, "c1");
     expect(r).toMatchObject({ outcome: "draft", sent: false });
+  });
+
+  describe("booking verification link", () => {
+    const req = {
+      id: "req-1",
+      status: "new" as const,
+      check_in_date: "2026-12-04",
+      check_out_date: "2026-12-26",
+      room_name: "Private Shower & Toilet Room",
+      bedding_prepaid: true,
+      estimated_total: 525,
+      verified: false,
+    };
+    const reply = "Thanks! Please complete the booking verification:\n[VERIFY_LINK_A]";
+
+    it("puts the guest's real link in the reply", async () => {
+      const made: string[] = [];
+      const { deps, log } = setup({
+        openBookings: [req],
+        understanding: { categories: ["booking_how_to"] },
+        reply,
+        makeVerifyLink: async (id) => {
+          made.push(id);
+          return "https://goshiwonseoul.com/verify/req-1?t=abc";
+        },
+      });
+      await processConversation(deps, "c1");
+      expect(made).toEqual(["req-1"]);
+      expect(log.sent[0]).toContain("https://goshiwonseoul.com/verify/req-1?t=abc");
+      expect(log.sent[0]).not.toContain("[VERIFY_LINK");
+    });
+
+    it("sends nothing when the link can't be made", async () => {
+      const { deps, log } = setup({
+        openBookings: [req],
+        understanding: { categories: ["booking_how_to"] },
+        reply,
+        makeVerifyLink: async () => {
+          throw new Error("db down");
+        },
+      });
+      await processConversation(deps, "c1");
+      expect(log.sent).toEqual([]);
+    });
   });
 });

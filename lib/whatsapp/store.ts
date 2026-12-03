@@ -16,6 +16,64 @@ const MESSAGE_COLUMNS = "id, wa_message_id, sender, body, message_type, handled_
 // A booking in one of these states no longer says anything about the guest.
 const DEAD_BOOKING_STATUSES = ["declined", "expired", "closed"];
 
+type BookingRow = {
+  id: string;
+  status: LinkedBooking["status"];
+  check_in_date: string;
+  check_out_date: string;
+  bedding_prepaid: boolean | null;
+  estimated_total: number | null;
+  created_at: string;
+  rooms: { name: string } | null;
+  passport_photos: { uploaded_at: string | null; deleted_at: string | null }[] | null;
+};
+const BOOKING_SELECT =
+  "id, status, check_in_date, check_out_date, bedding_prepaid, estimated_total, created_at, rooms(name), passport_photos(uploaded_at, deleted_at)";
+
+function toLinkedBooking(row: BookingRow): LinkedBooking {
+  return {
+    id: row.id,
+    status: row.status,
+    check_in_date: row.check_in_date,
+    check_out_date: row.check_out_date,
+    room_name: row.rooms?.name ?? null,
+    bedding_prepaid: Boolean(row.bedding_prepaid),
+    estimated_total: row.estimated_total == null ? undefined : Number(row.estimated_total),
+    verified: (row.passport_photos ?? []).some((p) => p.uploaded_at && !p.deleted_at),
+    created_at: row.created_at,
+  };
+}
+
+/**
+ * Every open booking request from this chat's WhatsApp number (the number on
+ * the booking form, §1.5), newest first. The chat's stored request is
+ * included even if it was linked another way, as long as it is still open.
+ */
+async function openBookingsFor(conversation: ConversationRow): Promise<LinkedBooking[]> {
+  const rows = (must(
+    await db()
+      .from("booking_requests")
+      .select(BOOKING_SELECT)
+      .eq("whatsapp_number", `+${conversation.wa_phone}`)
+      .not("status", "in", `(${DEAD_BOOKING_STATUSES.join(",")})`)
+      .order("created_at", { ascending: false })
+      .limit(5),
+  ) ?? []) as unknown as BookingRow[];
+  if (conversation.booking_request_id && !rows.some((r) => r.id === conversation.booking_request_id)) {
+    const stored = must(
+      await db()
+        .from("booking_requests")
+        .select(BOOKING_SELECT)
+        .eq("id", conversation.booking_request_id)
+        .not("status", "in", `(${DEAD_BOOKING_STATUSES.join(",")})`)
+        .maybeSingle(),
+    ) as unknown as BookingRow | null;
+    if (stored) rows.push(stored);
+    rows.sort((x, y) => y.created_at.localeCompare(x.created_at));
+  }
+  return rows.map(toLinkedBooking);
+}
+
 const db = () => getSupabaseServiceClient();
 
 function must<T>(res: { data: T; error: unknown }): T {
@@ -238,49 +296,34 @@ export const supabaseStore: WhatsAppStore = {
     return (rows ?? []) as MessageRow[];
   },
 
-  async getLinkedBooking(conversation) {
-    type Row = {
-      id: string;
-      status: LinkedBooking["status"];
-      check_in_date: string;
-      check_out_date: string;
-      rooms: { name: string } | null;
-    };
-    const select = "id, status, check_in_date, check_out_date, rooms(name)";
-    let row: Row | null = null;
+  async getOpenBookings(conversation) {
+    return openBookingsFor(conversation);
+  },
 
-    if (conversation.booking_request_id) {
-      row = must(
-        await db().from("booking_requests").select(select).eq("id", conversation.booking_request_id).maybeSingle(),
-      ) as Row | null;
-    } else {
-      // Linked in code by the WhatsApp number on the booking form (§1.5).
-      const rows = must(
-        await db()
-          .from("booking_requests")
-          .select(select)
-          .eq("whatsapp_number", `+${conversation.wa_phone}`)
-          .not("status", "in", `(${DEAD_BOOKING_STATUSES.join(",")})`)
-          .order("created_at", { ascending: false })
-          .limit(1),
-      ) as Row[] | null;
-      row = rows?.[0] ?? null;
-      if (row) {
+  async getLinkedBooking(conversation) {
+    // A confirmed stay wins (it changes what the agent may answer), else the
+    // newest open request. The chat's stored link follows it, so the admin
+    // page shows the same request the agent talked about.
+    const open = await openBookingsFor(conversation);
+    let linked: LinkedBooking | null = open.find((b) => b.status === "confirmed") ?? open[0] ?? null;
+    if (linked) {
+      if (linked.id !== conversation.booking_request_id) {
         must(
           await db()
             .from("whatsapp_conversations")
-            .update({ booking_request_id: row.id, match_source: "phone" })
+            .update({ booking_request_id: linked.id, match_source: "phone" })
             .eq("id", conversation.id),
         );
       }
+      return linked;
     }
-    if (!row) return null;
-    return {
-      status: row.status,
-      check_in_date: row.check_in_date,
-      check_out_date: row.check_out_date,
-      room_name: row.rooms?.name ?? null,
-    };
+    if (conversation.booking_request_id) {
+      const row = must(
+        await db().from("booking_requests").select(BOOKING_SELECT).eq("id", conversation.booking_request_id).maybeSingle(),
+      ) as unknown as BookingRow | null;
+      linked = row ? toLinkedBooking(row) : null;
+    }
+    return linked;
   },
 
   async updateConversation(id, patch) {

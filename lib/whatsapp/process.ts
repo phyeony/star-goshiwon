@@ -6,7 +6,7 @@
 // Everything that touches the database, Meta or the model comes in through
 // `deps`, so the whole flow is unit tested with fakes (process.test.ts).
 
-import { runAgentTurn, type AgentTurnResult } from "@/lib/whatsapp-agent/agent";
+import { runAgentTurn, VERIFY_LINK_PLACEHOLDER, type AgentTurnResult } from "@/lib/whatsapp-agent/agent";
 import { AFTER_HOURS_NOTICE } from "@/lib/whatsapp-agent/facts";
 import type { LlmClient } from "@/lib/whatsapp-agent/llm";
 import type { AvailabilityCount, QuoteRoom } from "@/lib/whatsapp-agent/tools";
@@ -87,6 +87,8 @@ export interface WhatsAppStore {
   getPendingGuestMessages(conversationId: string): Promise<MessageRow[]>;
   /** The linked booking, linking it by phone first if needed. */
   getLinkedBooking(conversation: ConversationRow): Promise<LinkedBooking | null>;
+  /** Every open request from this number, newest first (optional for fakes). */
+  getOpenBookings?(conversation: ConversationRow): Promise<LinkedBooking[]>;
   updateConversation(
     id: string,
     patch: Partial<Pick<ConversationRow, "men_only_state" | "bot_state" | "paused_until" | "after_hours_notice_at">>,
@@ -108,6 +110,12 @@ export interface ProcessDeps {
   sender: Sender;
   makeLlm(settings: Settings): LlmClient;
   loadContext(): Promise<AgentContext>;
+  /**
+   * Creates the guest's booking-verification link for a request (rotates its
+   * token, like the quick reply does) and logs that it was sent. Without it,
+   * a reply that needs the link becomes a handoff.
+   */
+  makeVerifyLink?(bookingRequestId: string): Promise<string>;
   now?: () => Date;
 }
 
@@ -182,11 +190,13 @@ export async function processConversation(deps: ProcessDeps, conversationId: str
     const pendingSet = new Set(pendingIds);
     const isFirstContact = !recent.some((m) => !pendingSet.has(m.id));
     const linkedBooking = await store.getLinkedBooking(conversation);
+    const openBookings = store.getOpenBookings ? await store.getOpenBookings(conversation) : [];
     const state: ConversationState = {
       menOnlyState: conversation.men_only_state,
       botState,
       isFirstContact,
       linkedBooking,
+      openBookings,
     };
 
     // Past the 24 h window Meta refuses free-form messages, so it can only
@@ -213,6 +223,19 @@ export async function processConversation(deps: ProcessDeps, conversationId: str
     });
 
     let outgoing = result.outgoing;
+    // The reply asks for booking verification: put the guest's real link in.
+    // If it can't be made, nothing is sent and the manager gets the draft.
+    if (outgoing?.includes(VERIFY_LINK_PLACEHOLDER)) {
+      let link: string | null = null;
+      if (result.verifyLinkRequestId && deps.makeVerifyLink) {
+        try {
+          link = await deps.makeVerifyLink(result.verifyLinkRequestId);
+        } catch (e) {
+          console.error("Verification link failed:", e instanceof Error ? e.message : String(e));
+        }
+      }
+      outgoing = link ? outgoing.replace(VERIFY_LINK_PLACEHOLDER, link) : null;
+    }
     let afterHoursNotice = false;
     if (
       !outgoing &&
