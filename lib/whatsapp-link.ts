@@ -4,9 +4,12 @@ import { siteConfig } from "./site-data";
 // chat opens with their request already typed, so the manager (and the
 // WhatsApp assistant) can see straight away which booking it is.
 //
-// wa.me/<number>?text= needs the business number in international format,
-// digits only (siteConfig.whatsappNumber). Until it is set, we fall back to
-// the business short link, which opens an empty chat.
+// wa.me/<number>?text= needs the business number. It comes from the
+// server-only env var WHATSAPP_BUSINESS_NUMBER (put it in .env.*.secrets), not
+// siteConfig: the repo is public and siteConfig is bundled into client
+// components (header, footer), so a number there would be on every page.
+// Only the success page and the confirmation email (both server-side) use it.
+// Until it is set, we fall back to the business short link (an empty chat).
 
 export interface BookingMessageData {
   guest_name: string;
@@ -42,7 +45,7 @@ export function bookingRequestMessage(d: BookingMessageData): string {
   return lines.join("\n");
 }
 
-export function whatsappChatUrl(text?: string, number: string = siteConfig.whatsappNumber): string {
+export function whatsappChatUrl(text?: string, number: string = process.env.WHATSAPP_BUSINESS_NUMBER ?? ""): string {
   const digits = number.replace(/\D/g, "");
   if (!digits) return siteConfig.whatsapp;
   return text ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : `https://wa.me/${digits}`;
