@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getBookingRequests } from "@/lib/queries";
+import { getRecentEmailFailures } from "@/lib/email-log";
+import { EmailFailureBanner } from "@/components/admin/auto-email-log";
 import { BookingStatusBadge } from "@/components/status-badge";
 import { formatUSD } from "@/lib/pricing";
 import type { BookingStatus } from "@/lib/types";
@@ -30,13 +32,18 @@ export default async function AdminRequestsPage({
       ? { status: filterStatus as BookingStatus }
       : undefined;
 
-  const requests = await getBookingRequests(filters);
+  const [requests, emailFailures] = await Promise.all([
+    getBookingRequests(filters),
+    getRecentEmailFailures(),
+  ]);
 
   return (
     <div>
       <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight mb-8">
         예약 요청
       </h1>
+
+      <EmailFailureBanner rows={emailFailures} />
 
       {/* Filters */}
       <div className="flex flex-wrap gap-2 mb-6">

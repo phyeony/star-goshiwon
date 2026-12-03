@@ -174,7 +174,7 @@ async function notifyManager(request: BookingRequestWithRoom) {
   const link = `${siteConfig.url}/admin/requests/${request.id}`;
   const subject = `여권 사진 도착 - ${request.guest_name}님`;
   const text = `${request.guest_name}님이 여권 사진을 올렸습니다.\n체크인 ${request.check_in_date} · 체크아웃 ${request.check_out_date}\n\n확인하기: ${link}\n\n사진은 이메일에 첨부되지 않습니다. 관리자 페이지에서만 볼 수 있습니다.`;
-  await sendEmail(to, subject, text);
+  await sendEmail(to, subject, text, undefined, { kind: "admin_passport_uploaded", requestId: request.id });
 }
 
 /** Decrypts the active photo for the admin page, and logs the view. */
