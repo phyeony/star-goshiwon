@@ -11,12 +11,12 @@ export const verifyUrlKey = (requestId: string) => `verify-url:${requestId}`;
 export function VerifyNowCard({
   requestId,
   email,
-  step,
+  showLaterTag,
 }: {
   requestId: string;
   email: string;
-  /** Shows a numbered badge when the card is one of several next steps. */
-  step?: number;
+  /** Adds a "Now or later" tag next to the heading. */
+  showLaterTag?: boolean;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [later, setLater] = useState(false);
@@ -31,13 +31,13 @@ export function VerifyNowCard({
 
   return (
     <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-6 text-left mb-6">
-      <h2 className="flex items-center gap-3 text-lg font-semibold text-indigo-900">
-        {step && (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white">
-            {step}
+      <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold text-indigo-900">
+        Finish your booking verification
+        {showLaterTag && (
+          <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200">
+            Now or later
           </span>
         )}
-        Finish your booking verification
       </h2>
       <p className="mt-2 text-sm text-indigo-800">
         We need it before we can approve your booking. You can do it now, or later once your questions are answered.
