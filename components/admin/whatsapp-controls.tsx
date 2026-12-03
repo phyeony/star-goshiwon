@@ -323,34 +323,51 @@ export function RunActions({
 }
 
 /** One-tap canned messages (lib/whatsapp/quick-replies.ts). */
+export interface QuickReplyOption {
+  id: string;
+  label: string;
+  /** The text as the guest gets it, with "[verification link]" for the link. */
+  preview: string;
+  needsBooking: boolean;
+}
+
+/**
+ * The manager's quick replies. Tap one to see the exact text, then 보내기.
+ * No browser dialog, so it works the same on a phone.
+ */
 export function QuickReplies({
   conversationId,
   replies,
   windowOpen,
   hasBooking,
+  onSent,
 }: {
   conversationId: string;
-  replies: { key: string; label: string; text: string; needsBooking?: boolean }[];
+  replies: QuickReplyOption[];
   windowOpen: boolean;
   hasBooking: boolean;
+  onSent?: () => void;
 }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const chosen = replies.find((r) => r.id === selected) ?? null;
 
-  async function send(key: string, label: string, text: string) {
-    if (!confirm(`"${label}" 메시지를 손님에게 보낼까요?\n\n${text}`)) return;
-    setBusy(key);
+  async function send(r: QuickReplyOption) {
+    setBusy(true);
     setMessage(null);
     const res = await fetch(`/api/admin/whatsapp/conversations/${conversationId}/quick-reply`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key }),
+      body: JSON.stringify({ id: r.id }),
     });
-    setBusy(null);
+    setBusy(false);
     if (res.ok) {
-      setMessage({ ok: true, text: "보냈습니다." });
+      setSelected(null);
+      setMessage({ ok: true, text: `"${r.label}" 보냈습니다.` });
       router.refresh();
+      onSent?.();
       return;
     }
     const json = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
@@ -361,42 +378,112 @@ export function QuickReplies({
           ? "손님의 마지막 메시지가 24시간이 지나 보낼 수 없습니다."
           : json.error === "no_booking"
             ? "연결된 예약 요청이 없어 링크를 만들 수 없습니다."
-          : `전송 실패${json.detail ? `: ${json.detail}` : ""}`,
+            : `전송 실패${json.detail ? `: ${json.detail}` : ""}`,
     });
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {!windowOpen && (
         <p className="text-sm text-gray-500">
           손님의 마지막 메시지 후 24시간이 지나 보낼 수 없습니다 (WhatsApp 규칙). 손님이 다시 메시지하면 쓸 수 있습니다.
         </p>
       )}
-      <ul className="space-y-2">
-        {replies.map((r) => (
-          <li key={r.key} className="flex items-start gap-3">
+      <div className="flex flex-wrap gap-2">
+        {replies.map((r) => {
+          const blocked = !windowOpen || (r.needsBooking && !hasBooking);
+          const active = selected === r.id;
+          return (
+            <button
+              key={r.id}
+              type="button"
+              disabled={blocked || busy}
+              onClick={() => {
+                setMessage(null);
+                setSelected(active ? null : r.id);
+              }}
+              className={`rounded-full border px-4 py-2 text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                active ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-300 bg-white text-indigo-700 hover:bg-indigo-50"
+              }`}
+            >
+              {r.label}
+            </button>
+          );
+        })}
+        {replies.length === 0 && <p className="text-sm text-gray-500">빠른 답장이 없습니다.</p>}
+      </div>
+      {chosen && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 space-y-3">
+          <p className="whitespace-pre-wrap text-sm text-gray-900">{chosen.preview}</p>
+          {chosen.needsBooking && (
+            <p className="text-xs text-gray-500">보낼 때 새 인증 링크를 만듭니다 (이전 링크는 더 이상 열리지 않음).</p>
+          )}
+          <div className="flex gap-2">
             <button
               type="button"
-              disabled={!windowOpen || busy !== null || (r.needsBooking && !hasBooking)}
-              onClick={() => send(r.key, r.label, r.text)}
-              className={`${btn} shrink-0 border-indigo-300 text-indigo-700 hover:bg-indigo-50`}
+              disabled={busy}
+              onClick={() => send(chosen)}
+              className="flex-1 rounded-lg bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
             >
-              {busy === r.key ? "보내는 중…" : r.label}
+              {busy ? "보내는 중…" : "손님에게 보내기"}
             </button>
-            <span className="text-xs text-gray-500 pt-1">
-              {r.text}
-              {r.needsBooking && (
-                <span className="block mt-1 text-gray-400">
-                  {hasBooking
-                    ? "보낼 때 새 링크를 만듭니다 (이전 링크는 더 이상 열리지 않음)."
-                    : "연결된 예약 요청이 있어야 보낼 수 있습니다."}
-                </span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setSelected(null)}
+              className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-base font-medium text-gray-700 hover:bg-gray-50"
+            >
+              취소
+            </button>
+          </div>
+        </div>
+      )}
       {message && <p className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-600"}`}>{message.text}</p>}
+    </div>
+  );
+}
+
+/**
+ * Phones: a bar fixed to the bottom of the chat page that opens the quick
+ * replies as a sheet, so the manager doesn't scroll past the whole chat.
+ */
+export function QuickReplyBar(props: {
+  conversationId: string;
+  replies: QuickReplyOption[];
+  windowOpen: boolean;
+  hasBooking: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="xl:hidden">
+      {open && <button type="button" aria-label="닫기" onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/30" />}
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        {open ? (
+          <div className="max-h-[70vh] overflow-y-auto p-4 pb-6 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-gray-900">빠른 답장</h2>
+              <div className="flex items-center gap-3">
+                <a href="/admin/whatsapp/quick-replies" className="text-sm font-medium text-indigo-700">편집</a>
+                <button type="button" onClick={() => setOpen(false)} className="text-sm font-medium text-gray-600">
+                  닫기
+                </button>
+              </div>
+            </div>
+            <QuickReplies {...props} onSent={() => setOpen(false)} />
+          </div>
+        ) : (
+          <div className="p-3">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="w-full rounded-lg bg-indigo-600 px-4 py-3 text-base font-semibold text-white"
+            >
+              빠른 답장 보내기
+            </button>
+            {!props.windowOpen && <p className="mt-1 text-center text-xs text-gray-500">24시간이 지나 지금은 보낼 수 없습니다.</p>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

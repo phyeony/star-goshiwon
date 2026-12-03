@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BotStateControl, QuickReplies, ResendButton, ResetChatButton, RunActions, SimulatorComposer, TestBookingLink } from "@/components/admin/whatsapp-controls";
+import { BotStateControl, QuickReplies, QuickReplyBar, ResendButton, ResetChatButton, RunActions, SimulatorComposer, TestBookingLink } from "@/components/admin/whatsapp-controls";
 import {
   datesToCheck,
   freeRoomsFor,
@@ -12,7 +12,8 @@ import {
 } from "@/lib/whatsapp/admin-queries";
 import { CATEGORY_LABEL, MEN_ONLY_LABEL, OUTCOME_LABEL, SENDER_LABEL, reasonLabel } from "@/lib/whatsapp/admin-labels";
 import { estimateCostUsd } from "@/lib/whatsapp-agent/model-prices";
-import { QUICK_REPLIES, canSendText } from "@/lib/whatsapp/quick-replies";
+import { canSendText, renderQuickReply, sendsVerificationLink } from "@/lib/whatsapp/quick-replies";
+import { listQuickReplies } from "@/lib/whatsapp/quick-reply-store";
 import { isSimulatedPhone, simulatorEnabled } from "@/lib/whatsapp/simulator";
 import { WhatsAppOutageBanner } from "../banner";
 
@@ -76,8 +77,21 @@ export default async function WhatsAppChatPage({ params }: { params: Promise<{ i
   const windowOpen = canSendText(lastGuest?.sent_at ?? null);
 
   const isTest = isSimulatedPhone(c.wa_phone);
+  const { replies: quickReplies } = await listQuickReplies();
+  const replyOptions = quickReplies.map((q) => ({
+    id: q.id,
+    label: q.label,
+    preview: renderQuickReply(q.body),
+    needsBooking: sendsVerificationLink(q.body),
+  }));
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 pb-24 xl:pb-0">
+      <QuickReplyBar
+        conversationId={c.id}
+        replies={replyOptions}
+        windowOpen={windowOpen}
+        hasBooking={Boolean(c.booking_request_id)}
+      />
       <div className="xl:col-span-2 space-y-4">
         <Link href="/admin/whatsapp" className="text-sm font-medium text-indigo-700 hover:text-indigo-800">
           WhatsApp으로 돌아가기
@@ -133,16 +147,17 @@ export default async function WhatsAppChatPage({ params }: { params: Promise<{ i
             <ResetChatButton conversationId={c.id} />
           </div>
         )}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-3">
-          <h2 className="font-bold text-gray-900">빠른 답장</h2>
+        {/* Phones use the bar at the bottom (QuickReplyBar). */}
+        <div className="hidden xl:block bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold text-gray-900">빠른 답장</h2>
+            <Link href="/admin/whatsapp/quick-replies" className="text-sm font-medium text-indigo-700 hover:text-indigo-800">
+              편집
+            </Link>
+          </div>
           <QuickReplies
             conversationId={c.id}
-            replies={QUICK_REPLIES.map(({ key, label, text, sendsVerificationLink }) => ({
-              key,
-              label,
-              text,
-              needsBooking: Boolean(sendsVerificationLink),
-            }))}
+            replies={replyOptions}
             windowOpen={windowOpen}
             hasBooking={Boolean(c.booking_request_id)}
           />

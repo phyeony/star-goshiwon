@@ -39,12 +39,18 @@ export default async function AdminWhatsAppPage({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">WhatsApp</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span
             className={`${badge} ${settings.mode === "live" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-gray-200 bg-gray-50 text-gray-600"}`}
           >
             AI 자동 답변 {settings.mode === "live" ? "켜짐" : "꺼짐"}
           </span>
+          <Link
+            href="/admin/whatsapp/quick-replies"
+            className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            빠른 답장
+          </Link>
           <Link
             href="/admin/whatsapp/settings"
             className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
