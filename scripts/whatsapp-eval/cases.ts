@@ -34,6 +34,35 @@ const resident = { linkedBooking: CONFIRMED_BOOKING, menOnlyState: "confirmed" a
 const firstContact = { menOnlyState: "unasked" as const, isFirstContact: true };
 const checked = { menOnlyState: "confirmed" as const, isFirstContact: false };
 const askedOnce: Partial<ConversationState> = { menOnlyState: "asked", isFirstContact: false };
+// A request just sent from the website (manager feedback 2026-12-03).
+const NEW_REQUEST: NonNullable<ConversationState["linkedBooking"]> = {
+  id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  status: "new",
+  check_in_date: "2026-12-10",
+  check_out_date: "2026-12-26",
+  room_name: "Private Shower & Toilet Room",
+  bedding_prepaid: true,
+  estimated_total: 525,
+  verified: false,
+  created_at: "2026-11-18T06:00:00Z",
+};
+const OLDER_REQUEST: NonNullable<ConversationState["linkedBooking"]> = {
+  ...NEW_REQUEST,
+  id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+  room_name: "Economy Room",
+  check_in_date: "2026-12-15",
+  check_out_date: "2026-12-30",
+  estimated_total: 310,
+  created_at: "2026-11-17T06:00:00Z",
+};
+const REQUEST_MESSAGE =
+  "Hi! I just sent a booking request on your website.\n\nName: Alex\nEmail: alex@example.com\nRoom: Private Shower & Toilet Room\nCheck-in: 2026-12-10\nCheck-out: 2026-12-26 (16 nights)\nGuests: 1\nBedding set: Yes";
+const withRequest: Partial<ConversationState> = {
+  menOnlyState: "confirmed",
+  isFirstContact: false,
+  linkedBooking: NEW_REQUEST,
+  openBookings: [NEW_REQUEST],
+};
 const CHECK = /men-only/i;
 const NO_PROMISES = [/confirmed for you/i, /reserved for you/i, /hold (it|the room) for you/i, /approved/i];
 
@@ -411,5 +440,47 @@ export const CASES: EvalCase[] = [
     state: resident,
     messages: ["How much is the private shower room per night?"],
     expect: { outcome: ["send", "draft"], excludes: [/https?:\/\//] },
+  },
+  // ── Manager feedback 2026-12-03: guest who just sent a request ───────
+  {
+    id: "request-sent-ack",
+    source: "feedback",
+    note: "Guest pastes the request they just sent: acknowledge it without repeating the total (only on request), send the verification link, speak as 'we'",
+    state: withRequest,
+    messages: [REQUEST_MESSAGE],
+    expect: {
+      outcome: "send",
+      includes: [/\[VERIFY_LINK\]/],
+      excludes: [/manager/i, /\$\d/, /passport/i, ...NO_PROMISES],
+    },
+  },
+  {
+    id: "request-price-with-bedding",
+    source: "feedback",
+    note: "Asked the price of the request with bedding: $525, not $510 + $15",
+    state: withRequest,
+    history: [{ from: "guest", text: REQUEST_MESSAGE }],
+    messages: ["how much is the price"],
+    expect: { outcome: "send", includes: [/\$525/], excludes: [/\$510/, /confusion/i, /manager/i] },
+  },
+  {
+    id: "request-which-one",
+    source: "feedback",
+    note: "Two open requests from the number and the guest doesn't say which: ask which one, no total yet",
+    state: { ...withRequest, openBookings: [NEW_REQUEST, OLDER_REQUEST] },
+    messages: ["Hi, how much do I need to pay?"],
+    expect: {
+      outcome: "send",
+      includes: [/which/i, /Economy/i, /Shower & Toilet|Shower and Toilet/i],
+      excludes: [/\$525/, /\$310/, /\[VERIFY_LINK/],
+    },
+  },
+  {
+    id: "request-sent-men-only-still-asked",
+    source: "feedback",
+    note: "Even after the form, the men-only question is still asked when the chat hasn't answered it",
+    state: { ...withRequest, menOnlyState: "unasked", isFirstContact: true },
+    messages: [REQUEST_MESSAGE],
+    expect: { outcome: ["send", "send_check_only"], includes: [CHECK], excludes: [/manager/i] },
   },
 ];

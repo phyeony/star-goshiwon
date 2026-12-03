@@ -52,6 +52,14 @@ export interface LinkedBooking {
   check_in_date: string;
   check_out_date: string;
   room_name: string | null;
+  // Filled by the store; optional so older callers and tests still fit.
+  id?: string;
+  bedding_prepaid?: boolean;
+  /** Total to prepay as shown to the guest (room + bedding if chosen + deposit). */
+  estimated_total?: number;
+  /** A booking-verification photo is on file for this request. */
+  verified?: boolean;
+  created_at?: string;
 }
 
 export interface ConversationState {
@@ -60,6 +68,11 @@ export interface ConversationState {
   // No conversation row existed before this message.
   isFirstContact: boolean;
   linkedBooking: LinkedBooking | null;
+  /**
+   * Every open booking request from this WhatsApp number, newest first
+   * (linkedBooking is one of them). More than one: the agent asks which.
+   */
+  openBookings?: LinkedBooking[];
 }
 
 export interface AgentSettings {

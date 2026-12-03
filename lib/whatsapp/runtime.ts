@@ -14,6 +14,7 @@
 //   WHATSAPP_BOOKING_TEMPLATE_LANG  optional, default "en"
 //   OPENAI_API_KEY etc.       the model provider chosen in whatsapp_settings
 
+import { createPassportLink, logPassport } from "@/lib/passport/service";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createLlmClient, retryingClient, type ProviderName } from "@/lib/whatsapp-agent/llm";
 import { markRead, sendTemplate, sendText, type GraphConfig } from "./graph";
@@ -110,6 +111,11 @@ export function liveDeps(): ProcessDeps {
         }),
       ),
     loadContext: () => loadAgentContext(siteUrl()),
+    makeVerifyLink: async (requestId) => {
+      const url = await createPassportLink(requestId, "whatsapp_agent");
+      await logPassport(requestId, null, "link_sent", "whatsapp_agent");
+      return url;
+    },
   };
 }
 
