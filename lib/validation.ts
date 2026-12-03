@@ -37,8 +37,6 @@ export const bookingRequestSchema = z
         message: "Enter your WhatsApp number with the country code, e.g. +44 7700 900123",
       })
       .transform((v) => (v.trim() === "" ? null : (normalizeE164(v) as string))),
-    // Consent for us to message first (the booking-received message).
-    whatsapp_opt_in: z.boolean().default(false),
     bedding_prepaid: z.boolean().default(false),
     policies_accepted: z.literal(true, {
       errorMap: () => ({
@@ -56,9 +54,13 @@ export const bookingRequestSchema = z
     message: "Please enter your WhatsApp number",
     path: ["whatsapp_number"],
   })
-  .transform((data) =>
-    data.no_whatsapp ? { ...data, whatsapp_number: null, whatsapp_opt_in: false } : data,
-  )
+  // The form says next to the number "We'll message you on WhatsApp about
+  // this booking", so giving a number is the opt-in for the booking-received
+  // message. No number (or "I don't use WhatsApp") means no opt-in.
+  .transform((data) => {
+    const whatsapp_number = data.no_whatsapp ? null : data.whatsapp_number;
+    return { ...data, whatsapp_number, whatsapp_opt_in: whatsapp_number !== null };
+  })
   .refine(
     (data) => {
       const checkIn = new Date(data.check_in_date);

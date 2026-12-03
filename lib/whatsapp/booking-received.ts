@@ -1,5 +1,5 @@
 // The one message we send first: 30 minutes after a booking request, to
-// guests who gave a WhatsApp number, ticked the opt-in and haven't written
+// guests who gave a WhatsApp number (that is the opt-in) and haven't written
 // to us (spec §1.1; owner's choice 2026-11-26).
 //
 // It never asks for ID: WhatsApp's Business Messaging Policy forbids asking
