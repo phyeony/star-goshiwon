@@ -45,7 +45,7 @@ export const QUICK_REPLIES: QuickReply[] = [
   {
     key: "will_reply",
     label: "확인 후 답장",
-    text: "Thanks for your message! The manager will check and get back to you soon.",
+    text: "Thanks for your message! We'll check and get back to you soon.",
   },
 ];
 

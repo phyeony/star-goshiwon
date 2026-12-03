@@ -95,3 +95,56 @@ describe("goshiwon intro", () => {
     expect(intro).not.toMatch(/passport|\bid\b|여권/i);
   });
 });
+
+describe("open booking requests", () => {
+  const req = {
+    id: "11111111-1111-1111-1111-111111111111",
+    status: "new" as const,
+    check_in_date: "2026-12-04",
+    check_out_date: "2026-12-26",
+    room_name: "Private Shower & Toilet Room",
+    bedding_prepaid: true,
+    estimated_total: 525,
+    verified: false,
+    created_at: "2026-11-17T15:02:19Z",
+  };
+  const older = { ...req, id: "22222222-2222-2222-2222-222222222222", room_name: "Economy Room", estimated_total: 310, created_at: "2026-11-16T12:00:00Z" };
+
+  it("lists each request with its total (bedding included) and verification", async () => {
+    const calls: LlmRequest[] = [];
+    await runAgentTurn(base(fakeLlm({ categories: ["pricing"] }, "Your total is $525.", calls), { linkedBooking: req, openBookings: [req, older] }));
+    expect(calls[1].user).toContain("Request A (sent 2026-11-17): Private Shower & Toilet Room, 2026-12-04 to 2026-12-26");
+    expect(calls[1].user).toContain("total to prepay: $525 (includes the $15 bedding set and the $70 refundable deposit)");
+    expect(calls[1].user).toContain("VERIFY LINK placeholder: [VERIFY_LINK_A]");
+    expect(calls[1].user).toContain("Request B");
+  });
+
+  it("may quote the request's own total", async () => {
+    const r = await runAgentTurn(base(fakeLlm({ categories: ["pricing"] }, "Your total is $525, including the bedding set and the $70 deposit."), { linkedBooking: req, openBookings: [req] }));
+    expect(r.guardProblems).toEqual([]);
+    expect(r.decision.outcome).toBe("send");
+  });
+
+  it("turns the offered placeholder into one the sender fills in", async () => {
+    const r = await runAgentTurn(base(fakeLlm({ categories: ["booking_how_to"] }, "Thanks! Please complete the booking verification:\n[VERIFY_LINK_A]"), { linkedBooking: req, openBookings: [req, older] }));
+    expect(r.outgoing).toContain("[VERIFY_LINK]");
+    expect(r.outgoing).not.toContain("[VERIFY_LINK_A]");
+    expect(r.verifyLinkRequestId).toBe(req.id);
+  });
+
+  it("hands off when the reply uses a placeholder it wasn't offered", async () => {
+    const done = { ...req, verified: true };
+    const r = await runAgentTurn(base(fakeLlm({ categories: ["booking_how_to"] }, "Please verify:\n[VERIFY_LINK_A]"), { linkedBooking: done, openBookings: [done] }));
+    expect(r.decision.outcome).toBe("draft");
+    expect(r.guardProblems.join()).toMatch(/verification link not offered/);
+    expect(r.verifyLinkRequestId).toBeNull();
+  });
+});
+
+describe("speaks as 'we'", () => {
+  it("in the holding message", () => {
+    const text = outgoingText({ outcome: "send_check_only", markRead: false, appendMenOnlyCheck: true, newMenOnlyState: "asked", reasons: [] }, "x");
+    expect(text).toContain("We'll get back to you soon.");
+    expect(text).not.toMatch(/manager/i);
+  });
+});
