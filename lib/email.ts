@@ -33,11 +33,48 @@ interface BookingEmailData {
 
 // "Now or later" verification block and the goshiwon note in the guest's
 // confirmation email (owner's choices, 2026-11-26).
-function verifyBlockHtml(url: string): string {
-  return `<div style="background-color: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px; padding: 16px; margin: 20px 0;">
-      <p style="margin: 0 0 8px; font-size: 16px; font-weight: 600; color: #312e81;">Finish your booking verification</p>
-      <p style="margin: 0 0 12px; font-size: 14px; color: #3730a3;">You can do it now or later, after your questions are answered. We need it before we can approve your booking. It takes about a minute.</p>
+function stepBadgeHtml(n: number, color: string): string {
+  return `<span style="display: inline-block; width: 26px; height: 26px; line-height: 26px; border-radius: 13px; background-color: ${color}; color: #ffffff; text-align: center; font-size: 14px; font-weight: 700; margin-right: 10px; vertical-align: middle;">${n}</span>`;
+}
+
+function verifyBlockHtml(url: string, step?: number): string {
+  return `<div style="background-color: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 20px; margin: 16px 0;">
+      <p style="margin: 0 0 6px; font-size: 17px; font-weight: 600; color: #312e81;">${step ? stepBadgeHtml(step, "#4f46e5") : ""}<span style="vertical-align: middle;">Finish your booking verification</span></p>
+      <p style="margin: 0 0 10px;"><span style="display: inline-block; border: 1px solid #c7d2fe; background-color: #ffffff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; color: #4338ca;">Now or later</span></p>
+      <p style="margin: 0 0 14px; font-size: 14px; color: #3730a3;">We need it before we can approve your booking. You can do it now, or later once your questions are answered. It takes about a minute.</p>
       <a href="${url}" style="display: inline-block; background-color: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 10px 16px; border-radius: 8px;">Complete booking verification</a>
+    </div>`;
+}
+
+function whatsappBlockHtml(url: string, step?: number): string {
+  return `<div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 20px; margin: 16px 0;">
+      <p style="margin: 0 0 6px; font-size: 17px; font-weight: 600; color: #14532d;">${step ? stepBadgeHtml(step, "#16a34a") : ""}<span style="vertical-align: middle;">Message us on WhatsApp</span></p>
+      <p style="margin: 0 0 14px; font-size: 14px; color: #166534;">To finish your booking, message us on WhatsApp. Your request details are already filled in.</p>
+      <a href="${url}" style="display: inline-block; background-color: #16a34a; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 18px; border-radius: 8px;">Contact us on WhatsApp</a>
+    </div>`;
+}
+
+/** Next steps, in the same order and wording as the request success page. */
+function nextStepsHtml(data: BookingEmailData): string {
+  const wa = bookingWhatsAppUrl(data);
+  if (data.has_whatsapp === false) {
+    return `${data.verify_url ? verifyBlockHtml(data.verify_url) : ""}
+    <p style="font-size: 15px;">We'll contact you by email about availability, payment, and any questions about your stay. Just reply to this email if you have questions.</p>
+    <p style="font-size: 14px; color: #374151;">Have WhatsApp after all? <a href="${wa}" style="color: #15803d;">Message us on WhatsApp</a> and we can help you faster.</p>`;
+  }
+  if (!data.verify_url) return whatsappBlockHtml(wa);
+  return `<p style="margin: 24px 0 0; font-size: 16px; font-weight: 600; color: #374151;">Two steps to finish your booking:</p>
+    ${whatsappBlockHtml(wa, 1)}
+    ${verifyBlockHtml(data.verify_url, 2)}`;
+}
+
+function notConfirmedHtml(data: BookingEmailData): string {
+  const body =
+    data.has_whatsapp === false
+      ? `We will review availability and respond via email within ${siteConfig.responseTime}.`
+      : `We'll confirm it after we chat on WhatsApp and your verification is done. We'll also email you updates.`;
+  return `<div style="background-color: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 12px 16px; margin: 20px 0;">
+      <p style="margin: 0; font-size: 14px; color: #92400e;"><strong>This is not a confirmed booking yet.</strong> ${body}</p>
     </div>`;
 }
 
@@ -159,12 +196,6 @@ export function buildGuestConfirmationHtml(data: BookingEmailData) {
   const inner = `
     <p style="font-size: 16px; margin-top: 0;">Hi ${data.guest_name},</p>
     <p style="margin-top: 16px; font-size: 16px;">Thank you for your booking request! We have received it and will review availability shortly.</p>
-    ${data.has_whatsapp === false ? `<p style="font-size: 16px;">We'll contact you by email about availability, payment, and any questions about your stay. Just reply to this email if you have questions.</p>
-    <p style="font-size: 14px; color: #374151;">Have WhatsApp after all? <a href="${bookingWhatsAppUrl(data)}" style="color: #15803d;">Message us on WhatsApp</a> and we can help you faster.</p>` : `<p style="font-size: 16px;">To finish your booking, please message us on WhatsApp. We can help you faster there with availability, payment, and any questions about your stay. Your request details are already filled in for you.</p>
-    <p style="margin: 16px 0;"><a href="${bookingWhatsAppUrl(data)}" style="display: inline-block; background-color: #16a34a; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 18px; border-radius: 8px;">Contact us on WhatsApp</a></p>`}
-    ${data.verify_url ? verifyBlockHtml(data.verify_url) : ""}
-    ${goshiwonNoteHtml()}
-
     <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 20px 0;">
       <h2 style="font-size: 16px; margin: 0 0 12px; color: #374151;">Request Summary</h2>
       <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
@@ -182,9 +213,11 @@ export function buildGuestConfirmationHtml(data: BookingEmailData) {
       ${data.notes ? `<p style="margin: 12px 0 0; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 14px; color: #6b7280;"><strong>Your message:</strong> ${data.notes}</p>` : ""}
     </div>
 
-    <div style="background-color: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 12px 16px; margin: 20px 0;">
-      <p style="margin: 0; font-size: 14px; color: #92400e;"><strong>Important:</strong> This is a request, not a confirmed booking. We will review availability and respond via email within ${siteConfig.responseTime}.</p>
-    </div>
+    ${nextStepsHtml(data)}
+
+    ${notConfirmedHtml(data)}
+
+    ${goshiwonNoteHtml()}
 
     <p style="margin: 16px 0; font-size: 13px; color: #6b7280;">By submitting this request and completing the PayPal payment, you reaffirm the <a href="${siteConfig.url}/policies" style="color: #4f46e5;">booking &amp; house policies</a>, including the men-only restriction, 7-day minimum stay, and cancellation terms.</p>
 
@@ -216,14 +249,10 @@ ${renderRateLinesText(data.breakdown)}${data.bedding_prepaid ? `\n- Bedding set:
 - Total to prepay: ${formatTotal(data.estimated_total)}
 ${data.notes ? `\n- Your message: ${data.notes}` : ""}
 
-IMPORTANT: This is a request, not a confirmed booking.
-We will review availability and contact you via email within ${siteConfig.responseTime}.
+${nextStepsText(data)}
 
 By submitting this request and completing the PayPal payment, you reaffirm the booking & house policies (men-only, 7-day minimum, cancellation terms): ${siteConfig.url}/policies
 
-${data.has_whatsapp === false ? `We'll contact you by email about availability, payment, and any questions. Just reply to this email if you have questions.\n\nHave WhatsApp after all? Message us there and we can help you faster:\n${bookingWhatsAppUrl(data)}` : `To finish your booking, please message us on WhatsApp (your request details are already filled in):
-${bookingWhatsAppUrl(data)}`}
-${data.verify_url ? `\nFinish your booking verification (now or later, after your questions are answered; we need it before we can approve your booking):\n${data.verify_url}\n` : ""}
 ${goshiwonIntro(siteConfig.url)}
 
 Best regards,
@@ -231,9 +260,37 @@ Seoul Goshiwon by Star Goshiwon
 ${siteConfig.email}`;
 }
 
+function nextStepsText(data: BookingEmailData): string {
+  const wa = bookingWhatsAppUrl(data);
+  const verify = (n: string) =>
+    data.verify_url
+      ? `${n}Finish your booking verification (now or later)\nWe need it before we can approve your booking. You can do it now, or later once your questions are answered. It takes about a minute.\n${data.verify_url}\n\n`
+      : "";
+  if (data.has_whatsapp === false) {
+    return `${verify("")}We'll contact you by email about availability, payment, and any questions. Just reply to this email if you have questions.
+
+Have WhatsApp after all? Message us there and we can help you faster:
+${wa}
+
+THIS IS NOT A CONFIRMED BOOKING YET. We will review availability and respond via email within ${siteConfig.responseTime}.`;
+  }
+  const steps = data.verify_url;
+  return `${steps ? "Two steps to finish your booking:\n\n1. " : ""}Message us on WhatsApp
+To finish your booking, message us on WhatsApp. Your request details are already filled in.
+${wa}
+
+${verify(steps ? "2. " : "")}THIS IS NOT A CONFIRMED BOOKING YET. We'll confirm it after we chat on WhatsApp and your verification is done. We'll also email you updates.`;
+}
+
+/** Subject line; guests who gave a WhatsApp number are pointed at the two steps. */
+export function guestConfirmationSubject(data: BookingEmailData): string {
+  return data.has_whatsapp === false
+    ? "Your booking request has been received — Seoul Goshiwon by Star Goshiwon"
+    : "Request received: 2 steps to finish your booking — Seoul Goshiwon by Star Goshiwon";
+}
+
 export async function sendGuestConfirmation(data: BookingEmailData) {
-  const subject =
-    "Your booking request has been received — Seoul Goshiwon by Star Goshiwon";
+  const subject = guestConfirmationSubject(data);
   const html = buildGuestConfirmationHtml(data);
   const text = buildGuestConfirmationText(data);
   await sendEmail(data.guest_email, subject, text, html, { kind: "booking_received", requestId: data.request_id });

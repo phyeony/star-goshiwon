@@ -55,5 +55,17 @@ describe("confirmation email WhatsApp button", async () => {
     expect(html).not.toContain("Contact us on WhatsApp");
     expect(html).toContain("contact you by email");
     expect(html).toContain("Have WhatsApp after all?");
+    expect(html).not.toContain("Two steps");
+  });
+  it("numbers WhatsApp (1) and verification (2) when there is a verify link", () => {
+    const html = buildGuestConfirmationHtml({ ...data, verify_url: "https://x.test/verify/abc" });
+    expect(html).toContain("Two steps to finish your booking");
+    expect(html.indexOf("Message us on WhatsApp")).toBeLessThan(html.indexOf("Finish your booking verification"));
+    expect(html).toContain("Now or later");
+  });
+  it("has a different subject for each case", async () => {
+    const { guestConfirmationSubject } = await import("./email");
+    expect(guestConfirmationSubject(data)).toContain("2 steps");
+    expect(guestConfirmationSubject({ ...data, has_whatsapp: false })).not.toContain("2 steps");
   });
 });
