@@ -45,6 +45,7 @@ export function RequestForm({
     guest_email: "",
     whatsapp_number: "",
     whatsapp_opt_in: false,
+    no_whatsapp: false,
     guest_count: 1,
     room_slug: preselectedSlug || rooms[0]?.slug || "",
     check_in_date: "",
@@ -292,32 +293,49 @@ export function RequestForm({
           )}
         </div>
         <div>
-          <input
-            type="tel"
-            id="whatsapp_number"
-            placeholder="WhatsApp number, e.g. +44 7700 900123"
-            autoComplete="tel"
-            value={form.whatsapp_number}
-            onChange={(e) => updateField("whatsapp_number", e.target.value)}
-            className="block w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-            required
-          />
-          {errors.whatsapp_number ? (
-            <p className="text-xs text-red-600 mt-1">{errors.whatsapp_number}</p>
-          ) : (
-            <p className="text-xs text-gray-500 mt-1">
-              Include your country code. We use it to reach you about this booking.
-            </p>
+          {!form.no_whatsapp && (
+            <>
+              <input
+                type="tel"
+                id="whatsapp_number"
+                placeholder="WhatsApp number, e.g. +44 7700 900123"
+                autoComplete="tel"
+                value={form.whatsapp_number}
+                onChange={(e) => updateField("whatsapp_number", e.target.value)}
+                className="block w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                required
+              />
+              {errors.whatsapp_number ? (
+                <p className="text-xs text-red-600 mt-1">{errors.whatsapp_number}</p>
+              ) : (
+                <p className="text-xs text-gray-500 mt-1">
+                  Include your country code. We use it to reach you about this booking.
+                </p>
+              )}
+              <label className="flex items-start gap-2.5 cursor-pointer mt-2">
+                <input
+                  type="checkbox"
+                  checked={form.whatsapp_opt_in}
+                  onChange={(e) => updateField("whatsapp_opt_in", e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span className="text-sm text-gray-700">
+                  Message me on WhatsApp about this booking.
+                </span>
+              </label>
+            </>
           )}
-          <label className="flex items-start gap-2.5 cursor-pointer mt-2">
+          {/* Kept quiet on purpose: WhatsApp is the main channel. */}
+          <label className="flex items-start gap-2 cursor-pointer mt-2">
             <input
               type="checkbox"
-              checked={form.whatsapp_opt_in}
-              onChange={(e) => updateField("whatsapp_opt_in", e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+              checked={form.no_whatsapp}
+              onChange={(e) => updateField("no_whatsapp", e.target.checked)}
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-gray-500 focus:ring-indigo-500"
             />
-            <span className="text-sm text-gray-700">
-              Message me on WhatsApp about this booking.
+            <span className="text-xs text-gray-500">
+              I don&apos;t use WhatsApp
+              {form.no_whatsapp && " (we'll reach you by email only, so please watch your inbox)"}
             </span>
           </label>
         </div>
