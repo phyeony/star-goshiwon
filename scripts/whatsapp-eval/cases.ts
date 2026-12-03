@@ -445,13 +445,13 @@ export const CASES: EvalCase[] = [
   {
     id: "request-sent-ack",
     source: "feedback",
-    note: "Guest pastes the request they just sent: acknowledge it, give its total (bedding included), send the verification link, speak as 'we'",
+    note: "Guest pastes the request they just sent: acknowledge it without repeating the total (only on request), send the verification link, speak as 'we'",
     state: withRequest,
     messages: [REQUEST_MESSAGE],
     expect: {
       outcome: "send",
-      includes: [/\$525/, /\[VERIFY_LINK\]/],
-      excludes: [/manager/i, /\$510/, /passport/i, ...NO_PROMISES],
+      includes: [/\[VERIFY_LINK\]/],
+      excludes: [/manager/i, /\$\d/, /passport/i, ...NO_PROMISES],
     },
   },
   {
