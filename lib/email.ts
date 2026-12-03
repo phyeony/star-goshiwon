@@ -159,7 +159,8 @@ export function buildGuestConfirmationHtml(data: BookingEmailData) {
   const inner = `
     <p style="font-size: 16px; margin-top: 0;">Hi ${data.guest_name},</p>
     <p style="margin-top: 16px; font-size: 16px;">Thank you for your booking request! We have received it and will review availability shortly.</p>
-    ${data.has_whatsapp === false ? `<p style="font-size: 16px;">We'll contact you by email about availability, payment, and any questions about your stay. Just reply to this email if you have questions.</p>` : `<p style="font-size: 16px;">To finish your booking, please message us on WhatsApp. We can help you faster there with availability, payment, and any questions about your stay. Your request details are already filled in for you.</p>
+    ${data.has_whatsapp === false ? `<p style="font-size: 16px;">We'll contact you by email about availability, payment, and any questions about your stay. Just reply to this email if you have questions.</p>
+    <p style="font-size: 14px; color: #374151;">Have WhatsApp after all? <a href="${bookingWhatsAppUrl(data)}" style="color: #15803d;">Message us on WhatsApp</a> and we can help you faster.</p>` : `<p style="font-size: 16px;">To finish your booking, please message us on WhatsApp. We can help you faster there with availability, payment, and any questions about your stay. Your request details are already filled in for you.</p>
     <p style="margin: 16px 0;"><a href="${bookingWhatsAppUrl(data)}" style="display: inline-block; background-color: #16a34a; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 18px; border-radius: 8px;">Contact us on WhatsApp</a></p>`}
     ${data.verify_url ? verifyBlockHtml(data.verify_url) : ""}
     ${goshiwonNoteHtml()}
@@ -220,7 +221,7 @@ We will review availability and contact you via email within ${siteConfig.respon
 
 By submitting this request and completing the PayPal payment, you reaffirm the booking & house policies (men-only, 7-day minimum, cancellation terms): ${siteConfig.url}/policies
 
-${data.has_whatsapp === false ? "We'll contact you by email about availability, payment, and any questions. Just reply to this email if you have questions." : `To finish your booking, please message us on WhatsApp (your request details are already filled in):
+${data.has_whatsapp === false ? `We'll contact you by email about availability, payment, and any questions. Just reply to this email if you have questions.\n\nHave WhatsApp after all? Message us there and we can help you faster:\n${bookingWhatsAppUrl(data)}` : `To finish your booking, please message us on WhatsApp (your request details are already filled in):
 ${bookingWhatsAppUrl(data)}`}
 ${data.verify_url ? `\nFinish your booking verification (now or later, after your questions are answered; we need it before we can approve your booking):\n${data.verify_url}\n` : ""}
 ${goshiwonIntro(siteConfig.url)}

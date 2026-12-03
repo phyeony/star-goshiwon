@@ -54,5 +54,6 @@ describe("confirmation email WhatsApp button", async () => {
     const html = buildGuestConfirmationHtml({ ...data, has_whatsapp: false });
     expect(html).not.toContain("Contact us on WhatsApp");
     expect(html).toContain("contact you by email");
+    expect(html).toContain("Have WhatsApp after all?");
   });
 });
