@@ -8,7 +8,16 @@ import { useEffect, useState } from "react";
 export const verifyUrlKey = (requestId: string) => `verify-url:${requestId}`;
 
 /** "Now or later" booking verification on the request success page. */
-export function VerifyNowCard({ requestId, email }: { requestId: string; email: string }) {
+export function VerifyNowCard({
+  requestId,
+  email,
+  step,
+}: {
+  requestId: string;
+  email: string;
+  /** Shows a numbered badge when the card is one of several next steps. */
+  step?: number;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [later, setLater] = useState(false);
 
@@ -22,7 +31,14 @@ export function VerifyNowCard({ requestId, email }: { requestId: string; email: 
 
   return (
     <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-6 text-left mb-6">
-      <h2 className="text-lg font-semibold text-indigo-900">Finish your booking verification</h2>
+      <h2 className="flex items-center gap-3 text-lg font-semibold text-indigo-900">
+        {step && (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white">
+            {step}
+          </span>
+        )}
+        Finish your booking verification
+      </h2>
       <p className="mt-2 text-sm text-indigo-800">
         We need it before we can approve your booking. You can do it now, or later once your questions are answered.
         It takes about a minute.
