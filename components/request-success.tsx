@@ -60,11 +60,14 @@ export function RequestSuccess({
         {request.whatsapp_number ? (
           <>
             <p className="mb-4 text-base font-medium text-gray-700">
-              To finish your booking, do both, in any order:
+              Two steps to finish your booking:
             </p>
-            <VerifyNowCard requestId={request.id} email={request.guest_email} showLaterTag />
+            <VerifyNowCard requestId={request.id} email={request.guest_email} step={1} showLaterTag />
             <div className="bg-green-50 border border-green-200 rounded-2xl p-6 text-left mb-6">
-              <h2 className="text-lg font-semibold text-green-900">
+              <h2 className="flex items-center gap-3 text-lg font-semibold text-green-900">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-green-600 text-sm font-bold text-white">
+                  2
+                </span>
                 Message us on WhatsApp
               </h2>
               <p className="mt-2 text-sm text-green-800">
