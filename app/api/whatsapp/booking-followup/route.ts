@@ -4,7 +4,7 @@ import { ENDED_STATUSES } from "@/lib/passport/retention";
 import { sendBookingReceived } from "@/lib/whatsapp/booking-received";
 import { bookingReceivedDeps, isInternalCall } from "@/lib/whatsapp/runtime";
 
-// Called by the queue consumer in worker.ts 30 minutes after a booking
+// Called by the queue consumer in worker.ts 10 minutes after a booking
 // request (never by the public). Sends the booking-received template unless
 // the guest has written to us meanwhile (lib/whatsapp/booking-received.ts).
 export async function POST(req: NextRequest) {
