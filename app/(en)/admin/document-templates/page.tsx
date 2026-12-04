@@ -1,5 +1,5 @@
 import { getDocumentTemplates } from "@/lib/documents/queries";
-import { RESIDENCE_FORM_PDFS } from "@/lib/documents/residence-forms.generated";
+import { BLANK_RESIDENCE_FORMS } from "@/lib/documents/residence-form-assets.generated";
 import { StampUploadCard } from "@/components/admin/stamp-upload-card";
 import { DocumentTemplateManager } from "@/components/admin/document-template-manager";
 
@@ -39,7 +39,7 @@ export default async function DocumentTemplatesPage() {
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {RESIDENCE_FORMS.map((form) =>
-            RESIDENCE_FORM_PDFS[form.lang] ? (
+            BLANK_RESIDENCE_FORMS[form.lang] ? (
               <a
                 key={form.lang}
                 href={`/api/admin/documents/residence-form?lang=${form.lang}`}
