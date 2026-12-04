@@ -91,6 +91,8 @@ describe("WhatsApp verification message", () => {
   it("never asks for ID in the chat (WhatsApp policy)", () => {
     const text = verificationMessage("https://goshiwonseoul.com/verify?r=1&t=2");
     expect(text).toContain("https://goshiwonseoul.com/verify?r=1&t=2");
-    expect(text).not.toMatch(/passport|\bID\b|identity|document/i);
+    // "identity verification" on our website is allowed (owner 2026-12-04); no ID words or requests to send anything.
+    expect(text).not.toMatch(/passport|\bID\b|identity (?!verification)|document|send (us )?(a|your) (photo|picture|copy)/i);
+    expect(text).toMatch(/on our website/);
   });
 });

@@ -60,7 +60,7 @@ describe("confirmation email WhatsApp button", async () => {
   it("numbers WhatsApp (1) and verification (2) when there is a verify link", () => {
     const html = buildGuestConfirmationHtml({ ...data, verify_url: "https://x.test/verify/abc" });
     expect(html).toContain("Two steps to finish your booking");
-    expect(html.indexOf("Message us on WhatsApp")).toBeLessThan(html.indexOf("Finish your booking verification"));
+    expect(html.indexOf("Message us on WhatsApp")).toBeLessThan(html.indexOf("Finish your identity verification"));
     expect(html).toContain("Now or later");
   });
   it("has a different subject for each case", async () => {
