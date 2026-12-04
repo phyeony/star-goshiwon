@@ -1,3 +1,4 @@
+import { ISSUER } from "@/lib/documents/issuer";
 import { SIGNATURE_NOTE } from "@/lib/documents/email-html";
 import type { ResolvedDocument } from "@/lib/documents/resolve";
 import type { DocumentModel } from "@/lib/documents/types";
@@ -78,7 +79,18 @@ function ModelBody({ model }: { model: DocumentModel }) {
           >
             <span className="text-gray-500">{signature.role}</span>
             <span className="font-medium">{signature.name}</span>
-            <span className="text-gray-400">{SIGNATURE_NOTE[model.lang]}</span>
+            <span className="relative inline-flex items-center text-gray-400">
+              {SIGNATURE_NOTE[model.lang]}
+              {signature.showStamp && ISSUER.stampImagePath && (
+                // Plain img: printed as-is, no image optimizer in the way.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={ISSUER.stampImagePath}
+                  alt=""
+                  className="absolute left-1/2 top-1/2 h-16 w-16 max-w-none -translate-x-1/2 -translate-y-1/2 object-contain"
+                />
+              )}
+            </span>
           </div>
         ))}
       </div>
