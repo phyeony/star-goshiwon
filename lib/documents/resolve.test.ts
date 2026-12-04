@@ -58,7 +58,7 @@ describe("resolveDocument", () => {
     );
 
     expect(resolved.kind).toBe("html");
-    expect(resolved.title).toBe("숙소 이용 계약서 (스타고시원)");
+    expect(resolved.title).toBe("숙소 이용 계약서 (스타고시텔)");
     if (resolved.kind === "html") {
       expect(resolved.html).toContain("이용자: Jane Traveler");
       expect(resolved.html).toContain("여권: M12345678");

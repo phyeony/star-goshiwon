@@ -9,10 +9,12 @@ import { guide as incheonAirportToNoryangjin } from "./incheon-airport-to-noryan
 import { guide as whatIsAGoshiwon } from "./what-is-a-goshiwon";
 import { guide as dongjakGuNeighborhoodGuide } from "./dongjak-gu-neighborhood-guide";
 import { guide as movingToKoreaChecklist } from "./moving-to-korea-checklist";
+import { guide as proofOfResidenceGoshiwon } from "./proof-of-residence-goshiwon";
 
 export type { Guide };
 
 export const guides: Guide[] = [
+  proofOfResidenceGoshiwon,
   incheonAirportToNoryangjin,
   laundry,
   sharedKitchen,
