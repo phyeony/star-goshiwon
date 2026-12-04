@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 // the guest uses the link in the confirmation email instead.
 export const verifyUrlKey = (requestId: string) => `verify-url:${requestId}`;
 
-/** "Now or later" booking verification on the request success page. */
+/** "Now or later" identity verification on the request success page. */
 export function VerifyNowCard({
   requestId,
   email,
@@ -41,7 +41,7 @@ export function VerifyNowCard({
           </span>
         )}
         <div>
-          <h2 className="text-lg font-semibold text-indigo-900">Finish your booking verification</h2>
+          <h2 className="text-lg font-semibold text-indigo-900">Finish your identity verification</h2>
           {showLaterTag && (
             <span className="mt-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200">
               Now or later

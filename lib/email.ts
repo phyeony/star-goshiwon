@@ -23,7 +23,7 @@ interface BookingEmailData {
   bedding_prepaid: boolean;
   notes: string;
   breakdown: PricingBreakdown;
-  /** Guest's booking verification link (lib/passport); guest email only. */
+  /** Guest's identity verification link (lib/passport); guest email only. */
   verify_url?: string | null;
   /** For the email log (admin request page). */
   request_id?: string | null;
@@ -39,10 +39,10 @@ function stepBadgeHtml(n: number, color: string): string {
 
 function verifyBlockHtml(url: string, step?: number): string {
   return `<div style="background-color: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 20px; margin: 16px 0;">
-      <p style="margin: 0 0 6px; font-size: 17px; font-weight: 600; color: #312e81;">${step ? stepBadgeHtml(step, "#4f46e5") : ""}<span style="vertical-align: middle;">Finish your booking verification</span></p>
+      <p style="margin: 0 0 6px; font-size: 17px; font-weight: 600; color: #312e81;">${step ? stepBadgeHtml(step, "#4f46e5") : ""}<span style="vertical-align: middle;">Finish your identity verification</span></p>
       <p style="margin: 0 0 10px;"><span style="display: inline-block; border: 1px solid #c7d2fe; background-color: #ffffff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; color: #4338ca;">Now or later</span></p>
       <p style="margin: 0 0 14px; font-size: 14px; color: #3730a3;">We need it before we can approve your booking. You can do it now, or later once your questions are answered. It takes about a minute.</p>
-      <a href="${url}" style="display: inline-block; background-color: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 10px 16px; border-radius: 8px;">Complete booking verification</a>
+      <a href="${url}" style="display: inline-block; background-color: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 10px 16px; border-radius: 8px;">Complete identity verification</a>
     </div>`;
 }
 
@@ -264,7 +264,7 @@ function nextStepsText(data: BookingEmailData): string {
   const wa = bookingWhatsAppUrl(data);
   const verify = (n: string) =>
     data.verify_url
-      ? `${n}Finish your booking verification (now or later)\nWe need it before we can approve your booking. You can do it now, or later once your questions are answered. It takes about a minute.\n${data.verify_url}\n\n`
+      ? `${n}Finish your identity verification (now or later)\nWe need it before we can approve your booking. You can do it now, or later once your questions are answered. It takes about a minute.\n${data.verify_url}\n\n`
       : "";
   if (data.has_whatsapp === false) {
     return `${verify("")}We'll contact you by email about availability, payment, and any questions. Just reply to this email if you have questions.
