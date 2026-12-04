@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AdminModal } from "@/components/admin/admin-modal";
 import { DocumentView } from "@/components/documents/document-view";
+import { ResidenceFormPanel } from "@/components/admin/residence-form-panel";
 import { BILINGUAL_TYPES } from "@/lib/documents/build";
 import { ISSUER } from "@/lib/documents/issuer";
 import { resolveDocument } from "@/lib/documents/resolve";
@@ -30,8 +31,12 @@ function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
-const TYPE_OPTIONS: { value: DocumentType; label: string }[] = [
-  { value: "letter", label: "체류 확인서" },
+// "residence" is HiKorea's official 거주/숙소제공 확인서 (a PDF built on the
+// server). It replaced our own 체류 확인서 ("letter") in this card.
+type CardDocument = DocumentType | "residence";
+
+const TYPE_OPTIONS: { value: CardDocument; label: string }[] = [
+  { value: "residence", label: "거주/숙소제공 확인서" },
   { value: "contract", label: "이용 계약서" },
   { value: "receipt", label: "숙박료 영수증" },
 ];
@@ -53,7 +58,8 @@ interface Props {
 
 export function DocumentsCard({ request, templates }: Props) {
   const [open, setOpen] = useState(false);
-  const [type, setType] = useState<DocumentType>("letter");
+  const [card, setCard] = useState<CardDocument>("residence");
+  const type: DocumentType = card === "residence" ? "contract" : card;
   const [lang, setLang] = useState<DocumentLang>("ko");
   const [form, setForm] = useState<GuestDocumentForm>({
     ...EMPTY_DOCUMENT_FORM,
@@ -97,9 +103,11 @@ export function DocumentsCard({ request, templates }: Props) {
     (option) => option.value !== "bi" || BILINGUAL_TYPES.includes(type)
   );
 
-  function chooseType(next: DocumentType) {
-    setType(next);
-    if (lang === "bi" && !BILINGUAL_TYPES.includes(next)) setLang("ko");
+  function chooseType(next: CardDocument) {
+    setCard(next);
+    if (next !== "residence" && lang === "bi" && !BILINGUAL_TYPES.includes(next)) {
+      setLang("ko");
+    }
   }
 
   function update(patch: Partial<GuestDocumentForm>) {
@@ -144,21 +152,25 @@ export function DocumentsCard({ request, templates }: Props) {
   const inputClass =
     "block w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
 
+  const typeSwitch = (
+    <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden">
+      {TYPE_OPTIONS.map((option, i) => (
+        <button
+          key={option.value}
+          type="button"
+          onClick={() => chooseType(option.value)}
+          className={`${toggleBase} ${i > 0 ? "border-l border-gray-300" : ""} ${card === option.value ? "bg-indigo-600 text-white" : "bg-white text-gray-700 hover:bg-gray-50"}`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+
   const editor = (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-3">
-        <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden">
-          {TYPE_OPTIONS.map((option, i) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => chooseType(option.value)}
-              className={`${toggleBase} ${i > 0 ? "border-l border-gray-300" : ""} ${type === option.value ? "bg-indigo-600 text-white" : "bg-white text-gray-700 hover:bg-gray-50"}`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        {typeSwitch}
 
         <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden">
           {langOptions.map((option, i) => (
@@ -384,8 +396,8 @@ export function DocumentsCard({ request, templates }: Props) {
           </Link>
         </div>
         <p className="text-xs text-gray-500">
-          체류 확인서 · 이용 계약서를 미리보기 후 인쇄하거나 게스트에게
-          발송합니다.
+          거주/숙소제공 확인서 · 이용 계약서 · 영수증을 미리보기 후
+          인쇄하거나 게스트에게 발송합니다.
           {customCount > 0 && ` 등록된 사용자 양식 ${customCount}개.`}
         </p>
         <button
@@ -402,10 +414,14 @@ export function DocumentsCard({ request, templates }: Props) {
           title={`문서 발급 — ${request.guest_name}`}
           onClose={() => setOpen(false)}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {editor}
-            {preview}
-          </div>
+          {card === "residence" ? (
+            <ResidenceFormPanel request={request} editorPrefix={typeSwitch} />
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {editor}
+              {preview}
+            </div>
+          )}
         </AdminModal>
       )}
     </>
