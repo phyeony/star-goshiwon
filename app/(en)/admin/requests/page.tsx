@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getBookingRequests } from "@/lib/queries";
+import { chatsByNumber } from "@/lib/whatsapp/admin-queries";
 import { getRecentEmailFailures } from "@/lib/email-log";
 import { EmailFailureBanner } from "@/components/admin/auto-email-log";
 import { BookingStatusBadge } from "@/components/status-badge";
@@ -36,6 +37,11 @@ export default async function AdminRequestsPage({
     getBookingRequests(filters),
     getRecentEmailFailures(),
   ]);
+  // Requests whose WhatsApp number already has a chat (matched by number, as the agent does).
+  const chats = await chatsByNumber(requests.map((r) => r.whatsapp_number ?? null)).catch((e) => {
+    console.error("requests list: WhatsApp chats failed", e);
+    return new Map<string, string>();
+  });
 
   return (
     <div>
@@ -123,6 +129,11 @@ export default async function AdminRequestsPage({
                           )}
                           {req.locale === "ko" ? req.guest_phone : req.guest_email}
                         </p>
+                        {req.whatsapp_number && chats.has(req.whatsapp_number) && (
+                          <span className="mt-1 inline-block rounded bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-800">
+                            WhatsApp 대화 있음
+                          </span>
+                        )}
 	                      </Link>
 	                    </td>
 	                    <td className="p-0">
