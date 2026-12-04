@@ -139,3 +139,84 @@ export function sampleNote(waPhone: string): string | null {
   if (!parsed) return null;
   return CASES.find((c) => c.id === parsed.caseId)?.note ?? null;
 }
+
+// ─── Rows for one round, written in a few bulk requests ───
+// A Cloudflare Worker request may make only a limited number of
+// subrequests (50 on the free plan), so the samples route can't write chat
+// by chat. These rows go in three inserts: requests, chats, messages.
+
+export interface SampleRows {
+  bookings: Record<string, unknown>[];
+  conversations: Record<string, unknown>[];
+  /** conversation is the chat's wa_phone; the route swaps in its id. */
+  messages: (Record<string, unknown> & { conversation: string })[];
+}
+
+export function sampleRows(
+  chats: SampleChat[],
+  rooms: { id: string; slug: string; name: string }[],
+  now: number,
+  newId: () => string = () => crypto.randomUUID(),
+  newMessageId: () => string = () => `sim.${crypto.randomUUID()}`,
+): SampleRows {
+  const rows: SampleRows = { bookings: [], conversations: [], messages: [] };
+  const handledAt = new Date(now).toISOString();
+  for (const chat of chats) {
+    let linkedId: string | null = null;
+    for (const [i, b] of chat.bookings.entries()) {
+      const room = rooms.find((r) => r.name === b.roomName) ?? rooms[0];
+      const id = newId();
+      if (b.linked) linkedId = id;
+      rows.bookings.push({
+        id,
+        guest_name: SAMPLE_GUEST_NAME,
+        guest_email: "sample@example.com",
+        room_id: room?.id ?? null,
+        room_slug: room?.slug ?? "economy-room",
+        check_in_date: b.checkIn,
+        check_out_date: b.checkOut,
+        estimated_total: b.estimatedTotal,
+        bedding_prepaid: b.beddingPrepaid,
+        status: b.status,
+        whatsapp_number: `+${chat.waPhone}`,
+        notes: `WhatsApp 샘플 대화용 (${chat.profileName})`,
+        created_at: b.createdAt ?? new Date(now - (i + 1) * 3_600_000).toISOString(),
+      });
+    }
+    rows.conversations.push({
+      wa_phone: chat.waPhone,
+      profile_name: chat.profileName,
+      last_message_at: new Date(now).toISOString(),
+      men_only_state: chat.menOnlyState ?? "unasked",
+      booking_request_id: linkedId,
+      match_source: linkedId ? "phone" : null,
+    });
+    // Earlier messages a minute apart, already answered; then the new ones.
+    for (const [i, m] of chat.history.entries()) {
+      rows.messages.push({
+        conversation: chat.waPhone,
+        wa_message_id: newMessageId(),
+        direction: m.from === "guest" ? "in" : "out",
+        sender: m.from,
+        message_type: "text",
+        body: m.text,
+        sent_at: new Date(now - (chat.history.length - i + 1) * 60_000).toISOString(),
+        handled_at: handledAt,
+      });
+    }
+    for (const [i, text] of chat.messages.entries()) {
+      const { type, body } = sampleMessageType(text);
+      rows.messages.push({
+        conversation: chat.waPhone,
+        wa_message_id: newMessageId(),
+        direction: "in",
+        sender: "guest",
+        message_type: type,
+        body,
+        sent_at: new Date(now + i * 1000).toISOString(),
+        handled_at: null,
+      });
+    }
+  }
+  return rows;
+}

@@ -31,6 +31,7 @@ export type QueueJob = { conversationId: string } | { bookingFollowup: string };
 
 interface QueueBinding {
   send(body: QueueJob, options?: { delaySeconds?: number }): Promise<void>;
+  sendBatch(messages: { body: QueueJob; delaySeconds?: number }[]): Promise<void>;
 }
 
 function env(name: string): string {
@@ -76,6 +77,32 @@ export async function enqueue(job: QueueJob, delaySeconds = QUEUE_DELAY_SECONDS)
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Queues agent runs for many chats in one request per 100 (a Worker request
+ * may only make a limited number of subrequests). Without a queue (local
+ * dev) each chat runs in the background as scheduleRun does.
+ */
+export async function scheduleRuns(conversationIds: string[]): Promise<void> {
+  let queue: QueueBinding | undefined;
+  if (process.env.NODE_ENV !== "development") {
+    try {
+      const { env: cf } = await getCloudflareContext({ async: true });
+      queue = (cf as unknown as { WHATSAPP_QUEUE?: QueueBinding }).WHATSAPP_QUEUE;
+    } catch {
+      queue = undefined;
+    }
+  }
+  if (!queue) {
+    for (const id of conversationIds) await scheduleRun(id);
+    return;
+  }
+  for (let i = 0; i < conversationIds.length; i += 100) {
+    await queue.sendBatch(
+      conversationIds.slice(i, i + 100).map((conversationId) => ({ body: { conversationId }, delaySeconds: QUEUE_DELAY_SECONDS })),
+    );
   }
 }
 

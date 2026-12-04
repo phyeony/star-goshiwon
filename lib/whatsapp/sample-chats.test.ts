@@ -10,6 +10,7 @@ import {
   sampleChats,
   sampleMessageType,
   sampleNote,
+  sampleRows,
 } from "./sample-chats";
 
 describe("sample chats", () => {
@@ -60,6 +61,30 @@ describe("sample chats", () => {
     // Requests keep their dates: the guest's messages name them.
     const [request] = sampleBookings(CASES.find((c) => c.id === "request-sent-ack")!, "2027-01-05");
     expect(request.checkIn).toBe("2026-12-10");
+  });
+
+  it("builds one round as bulk rows (few requests, whatever the number of cases)", () => {
+    const rooms = [
+      { id: "r1", slug: "economy-room", name: "Economy Room" },
+      { id: "r2", slug: "room-with-private-shower-and-toilet", name: "Private Shower & Toilet Room" },
+    ];
+    let n = 0;
+    const rows = sampleRows(chats, rooms, Date.parse("2026-12-04T12:00:00Z"), () => `id-${++n}`);
+    expect(rows.conversations).toHaveLength(chats.length);
+    expect(new Set(rows.conversations.map((c) => c.wa_phone)).size).toBe(chats.length);
+    // Every chat has at least one new guest message for the agent.
+    for (const c of chats) {
+      expect(rows.messages.some((m) => m.conversation === c.waPhone && m.handled_at === null)).toBe(true);
+    }
+    // A linked request is created and the chat points at it.
+    const which = rows.conversations.find((c) => String(c.wa_phone).endsWith("-request-which-one"))!;
+    expect(rows.bookings.some((b) => b.id === which.booking_request_id)).toBe(true);
+    expect(rows.bookings.find((b) => b.id === which.booking_request_id)!.whatsapp_number).toBe(`+${which.wa_phone}`);
+    // Every chat row has the same columns (a bulk insert needs that).
+    const keys = JSON.stringify(Object.keys(rows.conversations[0]).sort());
+    for (const c of rows.conversations) expect(JSON.stringify(Object.keys(c).sort())).toBe(keys);
+    // Media placeholders become media messages.
+    expect(rows.messages.find((m) => String(m.conversation).endsWith("-photo-only") && m.handled_at === null)?.message_type).toBe("image");
   });
 
   it("turns [image] into a media message", () => {
