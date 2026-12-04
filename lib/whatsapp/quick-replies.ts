@@ -65,7 +65,7 @@ export function quickReplyProblems(input: { label: string; body: string }): stri
   if (!body) problems.push("보낼 문구를 입력해 주세요.");
   if (body.length > BODY_MAX) problems.push(`문구는 ${BODY_MAX}자 이하로 해 주세요.`);
   if (mentionsIdDocument(body)) {
-    problems.push("WhatsApp 정책상 여권·신분증을 언급할 수 없습니다. \"identity verification\"과 {verification_link}를 써 주세요.");
+    problems.push("WhatsApp 정책상 여권·신분증을 언급할 수 없습니다. \"booking verification\"과 {verification_link}를 써 주세요.");
   }
   if ((body.match(/\{verification_link\}/g) ?? []).length > 1) problems.push("{verification_link}는 한 번만 넣을 수 있습니다.");
   const unknown = body.match(/\{[a-z_]+\}/g)?.filter((t) => t !== VERIFICATION_LINK && t !== SITE);

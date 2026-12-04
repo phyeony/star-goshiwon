@@ -39,7 +39,7 @@ describe("quick replies", () => {
   it("the built-in set is valid, English, and never names an ID document", () => {
     for (const q of DEFAULT_QUICK_REPLIES) {
       expect(quickReplyProblems(q)).toEqual([]);
-      expect(renderQuickReply(q.body)).not.toMatch(/[가-힣]|passport|\bid\b|identity (?!verification)/i);
+      expect(renderQuickReply(q.body)).not.toMatch(/[가-힣]|passport|\bid\b|identity/i);
     }
     expect(DEFAULT_QUICK_REPLIES.filter((q) => sendsVerificationLink(q.body))).toHaveLength(2);
     expect(DEFAULT_QUICK_REPLIES.find((q) => q.asks_men_only)?.label).toBe("남성 확인");
