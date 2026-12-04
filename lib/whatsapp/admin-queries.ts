@@ -573,3 +573,51 @@ export const resendStore = {
     );
   },
 };
+
+// ─── Booking request ↔ chat ───
+
+/** "+82 10-1234-5678" → "821012345678", the form a chat stores (wa_phone). */
+export function waPhoneOf(whatsappNumber: string | null | undefined): string | null {
+  const digits = (whatsappNumber ?? "").replace(/\D/g, "");
+  return digits || null;
+}
+
+/**
+ * The WhatsApp chat for a booking request: the one with the request's number
+ * (as the agent matches them), else one linked to the request by hand.
+ */
+export async function chatForRequest(request: {
+  id: string;
+  whatsapp_number: string | null;
+}): Promise<{ id: string } | null> {
+  const phone = waPhoneOf(request.whatsapp_number);
+  if (phone) {
+    const { data, error } = await db().from("whatsapp_conversations").select("id").eq("wa_phone", phone).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (data) return data as { id: string };
+  }
+  const { data, error } = await db()
+    .from("whatsapp_conversations")
+    .select("id")
+    .eq("booking_request_id", request.id)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as { id: string } | null) ?? null;
+}
+
+/** Chat ids by WhatsApp number (as stored on the request), for the requests list. */
+export async function chatsByNumber(numbers: (string | null)[]): Promise<Map<string, string>> {
+  const byPhone = new Map<string, string>(); // wa_phone → chat id
+  const phones = [...new Set(numbers.map(waPhoneOf).filter((p): p is string => Boolean(p)))];
+  if (phones.length === 0) return new Map();
+  const { data, error } = await db().from("whatsapp_conversations").select("id, wa_phone").in("wa_phone", phones);
+  if (error) throw new Error(error.message);
+  for (const row of data ?? []) byPhone.set(row.wa_phone as string, row.id as string);
+  const out = new Map<string, string>();
+  for (const n of numbers) {
+    const id = n ? byPhone.get(waPhoneOf(n) ?? "") : undefined;
+    if (n && id) out.set(n, id);
+  }
+  return out;
+}

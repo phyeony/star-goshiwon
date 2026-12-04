@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { needsVerification } from "@/lib/booking/verification-gate";
 import { notFound } from "next/navigation";
 import {
@@ -20,7 +21,7 @@ import { getDocumentTemplates } from "@/lib/documents/queries";
 import { PAYMENT_STATUS_LABELS_KO } from "@/lib/types";
 import { PassportCard } from "@/components/admin/passport-card";
 import { getActivePhoto, getLatestPhoto, getPassportLog } from "@/lib/passport/service";
-import { getSupabaseServiceClient } from "@/lib/supabase";
+import { chatForRequest } from "@/lib/whatsapp/admin-queries";
 
 export const dynamic = "force-dynamic";
 
@@ -48,13 +49,8 @@ export default async function RequestDetailPage({ params }: Props) {
         getActivePhoto(request.id),
         getLatestPhoto(request.id),
         getPassportLog(request.id),
-        getSupabaseServiceClient()
-          .from("whatsapp_conversations")
-          .select("id")
-          .eq("booking_request_id", request.id)
-          .limit(1)
-          .maybeSingle()
-          .then((r) => r.data),
+        // Matched by the request's WhatsApp number, as the agent does.
+        chatForRequest(request),
       ]).catch((e) => {
         console.error("passport card: load failed", e);
         return [null, null, [] as { action: string; actor: string; at: string }[], null] as const;
@@ -178,6 +174,18 @@ export default async function RequestDetailPage({ params }: Props) {
                     >
                       {request.whatsapp_number}
                     </a>
+                  </dd>
+                  <dd className="text-sm mt-1">
+                    {waChat ? (
+                      <Link
+                        href={`/admin/whatsapp/${waChat.id}`}
+                        className="font-medium text-indigo-600 hover:text-indigo-700"
+                      >
+                        WhatsApp 대화 보기 →
+                      </Link>
+                    ) : (
+                      <span className="text-gray-500">아직 WhatsApp 대화 없음</span>
+                    )}
                   </dd>
                 </div>
               )}
