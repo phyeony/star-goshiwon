@@ -769,3 +769,63 @@ export function ResetChatButton({ conversationId, openRequests }: { conversation
     </div>
   );
 }
+
+/** Staging only: (re)creates the sample chats and lets the agent answer them. */
+export function SampleChatsButton({ count }: { count: number }) {
+  const router = useRouter();
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function create() {
+    setBusy(true);
+    setMessage("");
+    const res = await fetch("/api/admin/whatsapp/simulate/samples", { method: "POST" });
+    setBusy(false);
+    setArmed(false);
+    if (!res.ok) {
+      setMessage("만들지 못했습니다. 다시 시도해 주세요.");
+      return;
+    }
+    setMessage("만들었습니다. AI 답변은 1~2분 안에 차례로 들어옵니다. 잠시 후 새로고침해 주세요.");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-gray-600">
+        평가용 시나리오 {count}개를 테스트 대화로 만들고 AI가 답하게 합니다. 각 대화에서 ✓/✗와 메모를 남겨 주세요.
+        다시 누르면 이전 샘플 대화와 그 평가·메모는 지워지고 새로 만들어집니다.
+      </p>
+      {armed ? (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={create}
+            className={`${btn} border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700`}
+          >
+            {busy ? "만드는 중…" : "정말 만들기"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setArmed(false)}
+            className={`${btn} border-gray-300 bg-white text-gray-700 hover:bg-gray-50`}
+          >
+            취소
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setArmed(true)}
+          className={`${btn} border-indigo-300 bg-white text-indigo-700 hover:bg-indigo-50`}
+        >
+          샘플 대화 만들기
+        </button>
+      )}
+      {message && <p className="text-sm text-gray-700">{message}</p>}
+    </div>
+  );
+}

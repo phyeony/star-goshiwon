@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getAdminSettings, listConversations, type ChatStatus } from "@/lib/whatsapp/admin-queries";
 import { MEN_ONLY_LABEL } from "@/lib/whatsapp/admin-labels";
-import { SimulatorComposer } from "@/components/admin/whatsapp-controls";
+import { SampleChatsButton, SimulatorComposer } from "@/components/admin/whatsapp-controls";
+import { isSampleChat, sampleCases } from "@/lib/whatsapp/sample-chats";
 import { isSimulatedPhone, simulatorEnabled } from "@/lib/whatsapp/simulator";
 import { WhatsAppOutageBanner } from "./banner";
 
@@ -33,7 +34,8 @@ export default async function AdminWhatsAppPage({
   const { filter } = await searchParams;
   const [all, settings] = await Promise.all([listConversations(), getAdminSettings()]);
   const needsReply = all.filter((c) => c.status === "needs_reply" || c.status === "stuck");
-  const chats = filter === "needs_reply" ? needsReply : all;
+  const samples = all.filter((c) => isSampleChat(c.wa_phone));
+  const chats = filter === "needs_reply" ? needsReply : filter === "samples" ? samples : all;
 
   return (
     <div>
@@ -69,16 +71,23 @@ export default async function AdminWhatsAppPage({
             손님인 척 메시지를 보내 AI를 시험합니다. 실제 WhatsApp으로는 아무것도 보내지 않습니다.
           </p>
           <SimulatorComposer />
+          <div className="mt-5 border-t border-gray-100 pt-4">
+            <h3 className="mb-2 font-semibold text-gray-900">샘플 대화로 AI 평가</h3>
+            <SampleChatsButton count={sampleCases().length} />
+          </div>
         </details>
       )}
 
       <div className="flex flex-wrap gap-2 mb-6">
-        <FilterLink href="/admin/whatsapp" active={filter !== "needs_reply"} label={`전체 ${all.length}`} />
+        <FilterLink href="/admin/whatsapp" active={filter !== "needs_reply" && filter !== "samples"} label={`전체 ${all.length}`} />
         <FilterLink
           href="/admin/whatsapp?filter=needs_reply"
           active={filter === "needs_reply"}
           label={`답변 필요 ${needsReply.length}`}
         />
+        {samples.length > 0 && (
+          <FilterLink href="/admin/whatsapp?filter=samples" active={filter === "samples"} label={`샘플 ${samples.length}`} />
+        )}
       </div>
 
       {chats.length === 0 ? (

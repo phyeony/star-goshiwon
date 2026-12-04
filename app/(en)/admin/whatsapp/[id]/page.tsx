@@ -16,6 +16,7 @@ import { canSendText, renderQuickReply, sendsVerificationLink } from "@/lib/what
 import { listQuickReplies } from "@/lib/whatsapp/quick-reply-store";
 import { isSimulatedPhone, simulatorEnabled } from "@/lib/whatsapp/simulator";
 import { openBookingsFor } from "@/lib/whatsapp/store";
+import { sampleNote } from "@/lib/whatsapp/sample-chats";
 import { WhatsAppOutageBanner } from "../banner";
 
 // "토큰 1,234+210 (약 $0.0002)", or "" when the model wasn't called.
@@ -140,6 +141,12 @@ export default async function WhatsAppChatPage({ params }: { params: Promise<{ i
       </div>
 
       <aside className="space-y-4">
+        {sampleNote(c.wa_phone) && (
+          <div className="bg-indigo-50 rounded-2xl border border-indigo-200 p-5 space-y-1 text-sm">
+            <h2 className="font-bold text-gray-900">샘플 시나리오</h2>
+            <p className="text-gray-700">{sampleNote(c.wa_phone)}</p>
+          </div>
+        )}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-3">
           <h2 className="font-bold text-gray-900">AI 답변</h2>
           <BotStateControl conversationId={c.id} botState={c.bot_state} pausedUntil={c.paused_until} />
