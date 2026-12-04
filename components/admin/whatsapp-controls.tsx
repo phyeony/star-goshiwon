@@ -787,7 +787,8 @@ export function SampleChatsButton({ count }: { count: number }) {
       setMessage("만들지 못했습니다. 다시 시도해 주세요.");
       return;
     }
-    setMessage("만들었습니다. AI 답변은 1~2분 안에 차례로 들어옵니다. 잠시 후 새로고침해 주세요.");
+    const { round } = (await res.json().catch(() => ({}))) as { round?: number };
+    setMessage(`${round ?? "새"}회차를 만들었습니다. AI 답변은 1~2분 안에 차례로 들어옵니다. 잠시 후 새로고침해 주세요.`);
     router.refresh();
   }
 
@@ -795,7 +796,7 @@ export function SampleChatsButton({ count }: { count: number }) {
     <div className="space-y-2">
       <p className="text-sm text-gray-600">
         평가용 시나리오 {count}개를 테스트 대화로 만들고 AI가 답하게 합니다. 각 대화에서 ✓/✗와 메모를 남겨 주세요.
-        다시 누르면 이전 샘플 대화와 그 평가·메모는 지워지고 새로 만들어집니다.
+        누를 때마다 새 회차로 만들어지고, 이전 회차와 평가·메모는 그대로 남습니다.
       </p>
       {armed ? (
         <div className="flex flex-wrap gap-2">
