@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
       },
     });
     // Only to guests who gave a WhatsApp number (that is the opt-in), and only once the template is
-    // approved and configured (WHATSAPP_BOOKING_TEMPLATE). Sent 30 minutes
+    // approved and configured (WHATSAPP_BOOKING_TEMPLATE). Sent 10 minutes
     // later, and only if the guest hasn't written to us by then.
     const whatsappFollowup = data.whatsapp_opt_in && bookingReceivedDeps() !== null;
     const results = await Promise.allSettled([
