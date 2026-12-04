@@ -1,4 +1,4 @@
-// The one message we send first: 10 minutes after a booking request, to
+// The one message we send first: 5 minutes after a booking request, to
 // guests who gave a WhatsApp number (that is the opt-in) and haven't written
 // to us (spec §1.1; owner's choice 2026-11-26).
 //
@@ -50,7 +50,7 @@ export interface ChatSoFar {
 
 // How long after the booking request we look at the chat (owner's choice,
 // 2026-11-26): a guest who wrote to us by then doesn't need the template.
-export const BOOKING_FOLLOWUP_DELAY_SECONDS = 10 * 60;
+export const BOOKING_FOLLOWUP_DELAY_SECONDS = 5 * 60;
 
 // Meta's window is 24 h from the guest's last message. A guest who wrote
 // inside it is already talking to us, and the manager can reply for free.
