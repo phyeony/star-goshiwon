@@ -125,7 +125,7 @@ export function runConversation(conversationId: string): Promise<ProcessResult> 
 
 /**
  * Queues the booking-received check for BOOKING_FOLLOWUP_DELAY_SECONDS after
- * the request. Without a queue (local dev) it is skipped: a 10-minute timer
+ * the request. Without a queue (local dev) it is skipped: a 5-minute timer
  * can't outlive the request.
  */
 export async function scheduleBookingFollowup(bookingId: string): Promise<boolean> {
