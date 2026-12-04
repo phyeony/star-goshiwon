@@ -28,6 +28,18 @@ interface Layout {
   company: Point;
   /** Centre of the 직인. */
   stamp: Point;
+  // Guest part (section 1) and dates; filled when issuing for a booking.
+  gNat: Point;
+  gArc: Point;
+  gName: Point;
+  gPhone: Point;
+  /** Left edge of the 년 / 월 / 일 digits on the 제공일 and 작성일 lines. */
+  startY: Point;
+  startM: Point;
+  startD: Point;
+  issueY: Point;
+  issueM: Point;
+  issueD: Point;
 }
 
 /**
@@ -41,6 +53,9 @@ const LAYOUTS: Record<ResidenceFormLang, Layout> = {
     relCheck: [366, 338], relNote: [433, 328], ownCheck: [181, 372],
     typeCheck: [325, 429], typeNote: [391, 425],
     signName: [268, 545], company: [268, 560], stamp: [366, 559],
+    gNat: [172, 141], gArc: [392, 141], gName: [172, 183], gPhone: [430, 183],
+    startY: [188, 460], startM: [272, 460], startD: [358, 460],
+    issueY: [179, 523], issueM: [257, 523], issueD: [322, 523],
   },
   zh: {
     addr: [172, 211], nat: [172, 274], bizNo: [418, 269], bizNoNote: [418, 281],
@@ -48,6 +63,9 @@ const LAYOUTS: Record<ResidenceFormLang, Layout> = {
     relCheck: [357, 329], relNote: [412, 325], ownCheck: [181, 360],
     typeCheck: [325, 417.5], typeNote: [406, 414],
     signName: [290, 551], company: [290, 571], stamp: [397, 569],
+    gNat: [172, 145], gArc: [392, 148], gName: [172, 180], gPhone: [418, 184],
+    startY: [206, 451], startM: [278, 451], startD: [338, 451],
+    issueY: [180, 523], issueM: [252, 523], issueD: [318, 523],
   },
 };
 
@@ -60,9 +78,10 @@ const STAMP_SIZE = 26;
  * scripts/residence-forms/build-assets.py subsets the font from this file
  * and issuer.ts, so any new character here needs a re-run of that script.
  */
-export function residenceFormText(issuer: Issuer = ISSUER) {
+export function residenceFormText(issuer: Issuer = ISSUER, room = "") {
+  const roomPart = room.trim() ? `  ${room.trim()}  ` : "          ";
   return {
-    addr: `${issuer.addressKo}, ${issuer.businessNameKo} (          호)`,
+    addr: `${issuer.addressKo}, ${issuer.businessNameKo} (${roomPart}호)`,
     nat: "대한민국",
     bizNo: issuer.registrationNumber,
     bizNoNote: "(사업자등록번호)",
@@ -75,10 +94,36 @@ export function residenceFormText(issuer: Issuer = ISSUER) {
   };
 }
 
+/** The guest's part, filled when issuing for a specific booking. */
+export interface ResidenceFormGuest {
+  name: string;
+  nationality: string;
+  /** 외국인등록번호, only if the guest already has one. */
+  alienRegistrationNumber: string;
+  phone: string;
+  room: string;
+  /** YYYY-MM-DD: 거주/숙소 제공일 (check-in). */
+  startDate: string;
+  /** YYYY-MM-DD: the date the form is issued. */
+  issueDate: string;
+}
+
+export class UnprintableCharactersError extends Error {
+  constructor(readonly fields: string[]) {
+    super(`unprintable characters in: ${fields.join(", ")}`);
+  }
+}
+
+function splitDate(iso: string): [string, string, string] | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? [m[1], String(Number(m[2])), String(Number(m[3]))] : null;
+}
+
 export async function fillResidenceForm(
   lang: ResidenceFormLang,
   assets: { form: Uint8Array; font: Uint8Array; stamp: Uint8Array | null },
-  issuer: Issuer = ISSUER
+  issuer: Issuer = ISSUER,
+  guest: ResidenceFormGuest | null = null
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(assets.form);
   pdf.registerFontkit(fontkit);
@@ -86,7 +131,20 @@ export async function fillResidenceForm(
   const page = pdf.getPages()[0];
   const height = page.getHeight();
   const layout = LAYOUTS[lang];
-  const t = residenceFormText(issuer);
+  const t = residenceFormText(issuer, guest?.room ?? "");
+
+  // The font is a subset (Latin + our own Korean text), so guest values must
+  // be typed in English letters and digits. Fail loudly rather than print
+  // blanks into an immigration document.
+  if (guest) {
+    const supported = new Set(font.getCharacterSet());
+    const bad = (Object.entries(guest) as [keyof ResidenceFormGuest, string][])
+      .filter(([, value]) =>
+        [...value].some((ch) => !supported.has(ch.codePointAt(0)!))
+      )
+      .map(([field]) => field);
+    if (bad.length > 0) throw new UnprintableCharactersError(bad);
+  }
 
   const text = (at: Point, value: string, size = 10) =>
     drawText(page, font, value, at[0], height - at[1], size);
@@ -105,6 +163,25 @@ export async function fillResidenceForm(
   text(layout.typeNote, t.typeNote, 9);
   text(layout.signName, t.signName, 11);
   text(layout.company, t.company, 11);
+
+  if (guest) {
+    text(layout.gNat, guest.nationality.trim());
+    text(layout.gArc, guest.alienRegistrationNumber.trim());
+    text(layout.gName, guest.name.trim());
+    text(layout.gPhone, guest.phone.trim());
+    const start = splitDate(guest.startDate);
+    if (start) {
+      text(layout.startY, start[0], 11);
+      text(layout.startM, start[1], 11);
+      text(layout.startD, start[2], 11);
+    }
+    const issued = splitDate(guest.issueDate);
+    if (issued) {
+      text(layout.issueY, issued[0], 11);
+      text(layout.issueM, issued[1], 11);
+      text(layout.issueD, issued[2], 11);
+    }
+  }
 
   if (assets.stamp) {
     const image = await pdf.embedPng(assets.stamp);

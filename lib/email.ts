@@ -542,6 +542,13 @@ export interface EmailMeta {
   requestId?: string | null;
 }
 
+export interface EmailAttachment {
+  filename: string;
+  /** Base64-encoded file content. */
+  content: string;
+  mimeType: string;
+}
+
 // One row per automatic send in email_log: never the body (guest emails carry
 // verification and payment links), only who, what and whether it went out.
 // Emails the manager sends by hand are already in email_sends, so they pass no
@@ -577,6 +584,7 @@ export async function sendEmail(
   text: string,
   html?: string,
   meta?: EmailMeta,
+  attachments?: EmailAttachment[],
 ) {
   if (process.env.E2E_TEST_MODE === "true") {
     storeTestEmail({ to, subject, text, html: html ?? "" });
@@ -637,6 +645,12 @@ export async function sendEmail(
         subject,
         text,
         html,
+        attachments: attachments?.map((a) => ({
+          filename: a.filename,
+          content: a.content,
+          encoding: "base64",
+          contentType: a.mimeType,
+        })),
       });
       console.log(`Email sent to ${to}: ${info.messageId}`);
       await logEmail({ ...logged, status: "sent" });
@@ -652,6 +666,7 @@ export async function sendEmail(
         subject,
         text,
         html,
+        attachments,
       });
       console.log(`Email sent to ${to}`);
       await logEmail({ ...logged, status: "sent" });
