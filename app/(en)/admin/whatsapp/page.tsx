@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getAdminSettings, listConversations, type ChatStatus } from "@/lib/whatsapp/admin-queries";
 import { MEN_ONLY_LABEL } from "@/lib/whatsapp/admin-labels";
 import { SampleChatsButton, SimulatorComposer } from "@/components/admin/whatsapp-controls";
-import { isSampleChat, sampleCases } from "@/lib/whatsapp/sample-chats";
+import { parseSamplePhone, sampleCases } from "@/lib/whatsapp/sample-chats";
 import { isSimulatedPhone, simulatorEnabled } from "@/lib/whatsapp/simulator";
 import { WhatsAppOutageBanner } from "./banner";
 
@@ -34,8 +34,12 @@ export default async function AdminWhatsAppPage({
   const { filter } = await searchParams;
   const [all, settings] = await Promise.all([listConversations(), getAdminSettings()]);
   const needsReply = all.filter((c) => c.status === "needs_reply" || c.status === "stuck");
-  const samples = all.filter((c) => isSampleChat(c.wa_phone));
-  const chats = filter === "needs_reply" ? needsReply : filter === "samples" ? samples : all;
+  const samples = all.filter((c) => parseSamplePhone(c.wa_phone));
+  const rounds = [...new Set(samples.map((c) => parseSamplePhone(c.wa_phone)!.round))].sort((a, b) => b - a);
+  const roundOf = (r: number) => samples.filter((c) => parseSamplePhone(c.wa_phone)!.round === r);
+  const roundFilter = filter?.startsWith("samples-") ? Number(filter.slice("samples-".length)) : null;
+  const chats =
+    filter === "needs_reply" ? needsReply : roundFilter !== null ? roundOf(roundFilter) : all;
 
   return (
     <div>
@@ -79,15 +83,20 @@ export default async function AdminWhatsAppPage({
       )}
 
       <div className="flex flex-wrap gap-2 mb-6">
-        <FilterLink href="/admin/whatsapp" active={filter !== "needs_reply" && filter !== "samples"} label={`전체 ${all.length}`} />
+        <FilterLink href="/admin/whatsapp" active={filter !== "needs_reply" && roundFilter === null} label={`전체 ${all.length}`} />
         <FilterLink
           href="/admin/whatsapp?filter=needs_reply"
           active={filter === "needs_reply"}
           label={`답변 필요 ${needsReply.length}`}
         />
-        {samples.length > 0 && (
-          <FilterLink href="/admin/whatsapp?filter=samples" active={filter === "samples"} label={`샘플 ${samples.length}`} />
-        )}
+        {rounds.map((r) => (
+          <FilterLink
+            key={r}
+            href={`/admin/whatsapp?filter=samples-${r}`}
+            active={roundFilter === r}
+            label={`샘플 ${r > 0 ? `${r}회` : "이전"} ${roundOf(r).length}`}
+          />
+        ))}
       </div>
 
       {chats.length === 0 ? (
