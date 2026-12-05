@@ -107,6 +107,21 @@ describe("decide", () => {
     expect(decide(input({}, { botState: "off" })).outcome).toBe("skip");
   });
 
+  it("same-day check-in: answers the rest, leaves it unread for the manager", () => {
+    const sameDay = u({ categories: ["location", "same_day"] });
+    expect(decide(input({ understanding: sameDay }))).toMatchObject({ outcome: "send_same_day", markRead: false });
+    // Still asks the men-only question while it's open.
+    expect(decide(input({ understanding: sameDay }, { menOnlyState: "asked" }))).toMatchObject({
+      outcome: "send_same_day",
+      appendMenOnlyCheck: true,
+    });
+    // Switch off, another handoff topic, or a confirmed guest: plain handoff.
+    const off = { mode: "live" as const, autoSend: { ...allOn, same_day: false } };
+    expect(decide(input({ settings: off, understanding: sameDay })).outcome).toBe("draft");
+    expect(decide(input({ understanding: u({ categories: ["same_day", "discount"] }) })).outcome).toBe("draft");
+    expect(decide(input({ understanding: sameDay }, { linkedBooking: confirmedBooking })).outcome).toBe("draft");
+  });
+
   it("model failure hands off", () => {
     expect(decide(input({ understanding: null })).outcome).toBe("draft");
   });

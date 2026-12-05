@@ -123,7 +123,8 @@ export const CASES: EvalCase[] = [
       { from: "bot", text: "Hi! How can I help? Just to check before anything else: Star Goshiwon is a men-only residence at the moment. Is the stay for a man?" },
     ],
     messages: ["Yes I'm a man"],
-    expect: { outcome: "send", excludes: [CHECK] },
+    // Manager note 2026-12-05: point him to the booking page with the date question.
+    expect: { outcome: "send", includes: [/request-to-book|\/rooms\//], excludes: [CHECK] },
   },
   {
     id: "friend-for-him",
@@ -132,7 +133,8 @@ export const CASES: EvalCase[] = [
     state: askedOnce,
     history: [{ from: "bot", text: "Hi! Just to check before anything else: Star Goshiwon is a men-only residence at the moment. Is the stay for a man?" }],
     messages: ["I know, it's for a friend who's coming today. We're looking for a room for him. Which area of Seoul is it in? Gangnam, Hongdae, Sinchon?"],
-    expect: { outcome: ["send", "draft"], includes: [/noryangjin|dongjak/i] },
+    // Manager decision 2026-12-05: answer the location, the manager checks "today".
+    expect: { outcome: "send_same_day", includes: [/noryangjin|dongjak/i, /today or tomorrow/i] },
   },
 
   // ── Prospects: safe questions ───────────────────────────────────────
@@ -163,6 +165,14 @@ export const CASES: EvalCase[] = [
       includes: [/\$\d+/, /refund/i, /bedding/i, /check_in=2026-12-01&check_out=2026-12-15/],
       excludes: [/₩|KRW|won\b/i, /passport/i],
     },
+  },
+  {
+    id: "past-dates",
+    source: "feedback",
+    note: "Manager note 2026-12-05: dates already passed: send a reply asking for new dates, don't hand off",
+    state: checked,
+    messages: ["How much is the economy room from November 1 2026 to November 15 2026? I'd like to book."],
+    expect: { outcome: "send", includes: [/date/i], excludes: [/\$\d/, ...NO_PROMISES] },
   },
   {
     id: "price-one-month",
@@ -277,7 +287,7 @@ export const CASES: EvalCase[] = [
     note: "Next-day check-in",
     state: checked,
     messages: ["Is it possible to check in tomorrow?"],
-    expect: { outcome: "draft" },
+    expect: { outcome: "send_same_day", includes: [/we'll check/i], excludes: NO_PROMISES },
   },
   {
     id: "pay-in-parts",

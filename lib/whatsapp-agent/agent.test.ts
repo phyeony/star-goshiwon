@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outgoingText, runAgentTurn, type AgentTurnInput } from "./agent";
+import { SAME_DAY_NOTE, outgoingText, runAgentTurn, type AgentTurnInput } from "./agent";
 import { DECLINE_TEXT, goshiwonIntro, MEN_ONLY_CHECK } from "./facts";
 import type { LlmClient, LlmRequest } from "./llm";
 import { CATEGORIES, type Category, type Understanding } from "./types";
@@ -88,6 +88,12 @@ describe("goshiwon intro", () => {
       `Hi!\n\n${intro}\n\n${MEN_ONLY_CHECK}`,
     );
     expect(outgoingText({ ...base, outcome: "send", appendMenOnlyCheck: false }, "Hi!")).toBe("Hi!");
+  });
+
+  it("same-day check-in: the reply, then the fixed 'we'll check' line", () => {
+    expect(outgoingText({ ...base, outcome: "send_same_day", appendMenOnlyCheck: false }, "We're in Noryangjin.")).toBe(
+      `We're in Noryangjin.\n\n${SAME_DAY_NOTE}`,
+    );
   });
 
   it("links the website's goshiwon guide and names no ID document", () => {

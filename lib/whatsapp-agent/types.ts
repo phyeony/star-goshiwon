@@ -15,7 +15,8 @@ export const CATEGORIES = [
   "group", // several rooms for a group
   "viewing", // seeing the room before booking
   "short_stay", // fewer than 7 nights — always declined (minimum stay rule)
-  "special_request", // early/late/same-day check-in, cash, paying in parts
+  "same_day", // wants to check in today or tomorrow: answer the rest, manager checks the date
+  "special_request", // early/late check-in, cash, paying in parts
   "complaint", // problems in the room, noise, broken things
   "residence_document", // residence confirmation for immigration / visa
   "media", // photo, voice note, location, document

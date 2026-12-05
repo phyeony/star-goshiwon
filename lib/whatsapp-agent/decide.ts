@@ -15,6 +15,7 @@ export type Outcome =
   | "send_check_only" // first contact with a question we can't answer: send only the men-only check, draft the rest, leave unread
   | "send_decline" // guest's answer rules them out: send the fixed decline
   | "send_document_pending" // confirmed guest asked for a residence confirmation
+  | "send_same_day" // answer the rest, add "we'll check today/tomorrow", leave unread for the manager
   | "draft" // silent handoff: nothing sent, nothing marked read
   | "skip"; // bot off for this chat: no draft either
 
@@ -139,7 +140,11 @@ export function decide(input: DecideInput): Decision {
   for (const p of guardProblems) reasons.push(`reply check: ${p}`);
 
   const safe = confirmedGuest ? SAFE_CONFIRMED : SAFE_PROSPECT;
+  // Same-day / next-day check-in: a prospect still gets the rest answered
+  // (manager decision 2026-12-05); the date itself waits for the manager.
+  const sameDay = u.categories.includes("same_day") && !confirmedGuest && switchOn("same_day");
   for (const c of u.categories) {
+    if (c === "same_day" && sameDay) continue;
     if (!safe.has(c)) reasons.push(`needs manager: ${c}`);
     else if (!switchOn(c)) reasons.push(`auto-send off: ${c}`);
   }
@@ -157,6 +162,15 @@ export function decide(input: DecideInput): Decision {
 
   if (reasons.length === 0) {
     if (!canSend) return handoff([settings.mode === "live" ? "bot paused" : `mode ${settings.mode}`]);
+    if (sameDay) {
+      return {
+        outcome: "send_same_day",
+        markRead: false,
+        appendMenOnlyCheck: askCheck,
+        newMenOnlyState,
+        reasons: ["same-day or next-day check-in: manager checks the date"],
+      };
+    }
     return {
       outcome: "send",
       markRead: true,

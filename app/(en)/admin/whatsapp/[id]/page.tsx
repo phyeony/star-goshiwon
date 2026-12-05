@@ -315,7 +315,7 @@ function FreeRoomsCard({
 
 function RunCard({ r, windowOpen, canResend }: { r: AdminRun; windowOpen: boolean; canResend: boolean }) {
   const u = r.understanding;
-  const handedOff = r.outcome === "draft" || r.outcome === "send_check_only";
+  const handedOff = r.outcome === "draft" || r.outcome === "send_check_only" || r.outcome === "send_same_day";
   return (
     <div className={`rounded-xl border p-4 text-sm ${handedOff ? "border-amber-300 bg-amber-50" : "border-gray-200 bg-gray-50"}`}>
       <div className="flex flex-wrap items-center gap-2">

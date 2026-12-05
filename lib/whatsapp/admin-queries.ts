@@ -77,7 +77,7 @@ function must<T>(res: { data: T; error: unknown }): T {
   return res.data;
 }
 
-const HANDOFF_OUTCOMES = new Set(["draft", "send_check_only"]);
+const HANDOFF_OUTCOMES = new Set(["draft", "send_check_only", "send_same_day"]);
 
 /**
  * Where a chat stands for the manager:

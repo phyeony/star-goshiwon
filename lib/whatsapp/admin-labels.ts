@@ -14,6 +14,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   group: "단체 문의",
   viewing: "방 보기",
   short_stay: "7박 미만",
+  same_day: "당일·내일 입실",
   special_request: "특별 요청",
   complaint: "불편·고장",
   residence_document: "거주 확인서",
@@ -34,6 +35,7 @@ export const SWITCHABLE: Category[] = [
   "short_stay",
   "smalltalk",
   "residence_document",
+  "same_day",
 ];
 
 export const OUTCOME_LABEL: Record<string, string> = {
@@ -41,6 +43,7 @@ export const OUTCOME_LABEL: Record<string, string> = {
   send_check_only: "남성 확인만 보내고 넘김",
   send_decline: "정중히 거절",
   send_document_pending: "확인서 준비 중 안내",
+  send_same_day: "답하고 당일 입실은 넘김",
   draft: "매니저에게 넘김",
   skip: "건너뜀",
 };
@@ -83,6 +86,7 @@ export function reasonLabel(reason: string): string {
     "bot off for this chat": "이 채팅 봇 꺼짐",
     "closed: not eligible": "대상 아님 (마감)",
     "residence document requested": "거주 확인서 요청",
+    "same-day or next-day check-in: manager checks the date": "당일·내일 입실: 매니저가 날짜 확인",
   };
   return fixed[reason] ?? reason;
 }

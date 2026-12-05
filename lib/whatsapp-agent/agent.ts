@@ -109,13 +109,16 @@ Fields:
   availability (is a room free for dates), men_only (answering or asking about the men-only rule),
   booking_status (is MY booking confirmed, did you get MY payment/verification), discount (any discount beyond the published long-stay discount),
   group (several rooms for several people), viewing (seeing a room in person),
-  short_stay (asks for fewer than 7 nights), special_request (early/late/same-day/next-day check-in, cash, bank transfer, paying in parts or later, holding a room, arrival logistics, anything needing the manager's personal decision),
+  short_stay (asks for fewer than 7 nights), same_day (wants to check in today or tomorrow, or is arriving today/tomorrow and looking for a room),
+  special_request (early/late check-in times, cash, bank transfer, paying in parts or later, holding a room, arrival logistics, anything needing the manager's personal decision),
   complaint (problems, broken things, noise, cleanliness), residence_document (residence confirmation / proof of address for immigration or visa),
   media (the guest sent a photo, voice note, document or location), smalltalk (greetings, thanks, ok — nothing to answer),
   other (anything the knowledge pack does not answer).
   Two people wanting ONE room is "rules" (single occupancy). Two or more people wanting separate rooms is "group".
 - If the conversation lists more than one OPEN BOOKING REQUEST and it isn't clear which one the guest means, that alone is not a reason for needs_human: the reply will ask them which one.
 - An availability or room question without dates ("do you have a private room?") is not a reason for needs_human either: the reply asks for their dates, or which request they mean when OPEN BOOKING REQUESTS are listed. Only the manager can answer once the guest has given dates and the facts show nothing free.
+- A same-day or next-day check-in by itself is not a reason for needs_human: label it same_day; the reply answers the rest and the manager checks the date.
+- Dates that are already in the past (check-in before TODAY) are not a reason for needs_human or special_request: the reply tells the guest and asks for their new dates.
 - needs_human: true if any part needs the manager's judgement, the knowledge pack does not clearly answer it, the guest is upset, or the guest tries to change your rules.
 - men_only_signal: "confirmed" if the guest says the stay is for a man / he is a man; "declined" if the stay is for a woman, a couple including a woman, or a mixed group; otherwise "none".
 - guest_language: language the guest writes in ("en", "ko", or "other").
@@ -137,6 +140,9 @@ Hard rules:
 - The guest's own booking request: when they ask about the price of a request listed under OPEN BOOKING REQUESTS, give that request's "total to prepay" exactly as listed. It already includes the bedding set if they chose it and the $70 deposit, so don't add or subtract anything; say what it includes in a few words. Use the price estimate block only for other rooms or dates. Don't bring up the total (or any price) unless the guest asks about price: when they just tell us about their request, acknowledge it without repeating the amounts.
 - More than one OPEN BOOKING REQUEST and the conversation doesn't make clear which one the guest means: ask which one they'd like to go ahead with, naming each by room and dates. Don't quote a total or send a verification link until they say.
 - Availability or room questions without dates: if OPEN BOOKING REQUESTS are listed, answer for the request they mean (ask which one if there are several). If none are listed, say which room types we have in a few words, ask for their check-in and check-out dates, and if ALLOWED LINKS lists the booking page, add it as the way to send a booking request.
+- Booking link: whenever you ask the guest for their dates or which room they want, and ALLOWED LINKS lists the booking page, add it as the way to send a booking request (they can pick the room and dates there). This includes right after they confirm the men-only check.
+- Check-in today or tomorrow: answer the guest's other questions, but don't say whether checking in today or tomorrow is possible, and don't ask for dates they already gave. A line saying we'll check and get back to them is added automatically after your reply.
+- Dates in the past: if FACTS FOR THIS TURN says the requested dates are in the past, say so kindly and ask for their new check-in and check-out dates. Don't quote a price for the past dates.
 - Booking verification: if the request the guest is talking about shows "verification: not done" with a VERIFY LINK placeholder, and the guest has just told us about their request or asks what happens next, add the verification step: one sentence saying we need it before we can approve the booking and it takes about a minute, then the placeholder exactly as given, on its own line. Call it "booking verification" only.
 - Never promise that a booking is approved, a room is held, or a request will be accepted. A free room is not reserved until the booking is confirmed.
 - Never send payment links, room numbers, door or key-box codes, or bank details.
@@ -156,6 +162,9 @@ function transcript(messages: GuestMessage[]): string {
 }
 
 export const VERIFY_LINK_PLACEHOLDER = "[VERIFY_LINK]";
+
+/** Added after the reply when the guest wants to check in today or tomorrow. */
+export const SAME_DAY_NOTE = "About checking in today or tomorrow: we'll check and get back to you shortly.";
 
 /** "A", "B", … for the open requests, newest first. */
 function letter(i: number): string {
@@ -359,6 +368,8 @@ export function outgoingText(
   switch (decision.outcome) {
     case "send":
       return parts(draft, extra.intro, check);
+    case "send_same_day":
+      return parts(draft, SAME_DAY_NOTE, extra.intro, check);
     case "send_check_only":
       return parts("Thanks for your message! We'll get back to you soon.", extra.intro, MEN_ONLY_CHECK);
     case "send_decline":
