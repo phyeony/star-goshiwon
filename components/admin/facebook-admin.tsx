@@ -56,11 +56,14 @@ export function FacebookAdmin({
   posts,
   log,
   photos,
+  autopost = false,
 }: {
   groups: FacebookGroup[];
   posts: FacebookPost[];
   log: FacebookPostLogEntry[];
   photos: FbPhoto[];
+  /** True when the Claude routine for "지금 게시" is configured on the server. */
+  autopost?: boolean;
 }) {
   const statuses = useMemo(() => groupStatuses(groups, posts, log), [groups, posts, log]);
   const photoById = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
@@ -84,7 +87,7 @@ export function FacebookAdmin({
             </p>
           )}
           {statuses.map((status) => (
-            <GroupCard key={status.group.id} status={status} posts={posts} photoById={photoById} />
+            <GroupCard key={status.group.id} status={status} posts={posts} photoById={photoById} autopost={autopost} />
           ))}
         </div>
         <AddGroupForm />
@@ -112,10 +115,12 @@ function GroupCard({
   status,
   posts,
   photoById,
+  autopost,
 }: {
   status: GroupStatus;
   posts: FacebookPost[];
   photoById: Map<string, FbPhoto>;
+  autopost: boolean;
 }) {
   const router = useRouter();
   const { group, last, postedThisWeek, suggestedPostId } = status;
@@ -124,6 +129,7 @@ function GroupCard({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [started, setStarted] = useState<{ sessionUrl: string | null } | null>(null);
   const titleOf = (id: string | null) => posts.find((p) => p.id === id)?.title ?? "삭제된 글";
   const post = posts.find((p) => p.id === postId) ?? null;
 
@@ -137,6 +143,23 @@ function GroupCard({
     if (err) setError(err);
     else router.refresh();
     return !err;
+  }
+
+  async function postNow() {
+    if (!postId) return;
+    if (!confirm(`Claude가 Chrome에서 '${group.name}'에 올릴 글을 준비합니다. 맥이 켜져 있고 Chrome이 열려 있어야 해요. 시작할까요?`)) return;
+    setBusy(true);
+    setError(null);
+    setStarted(null);
+    const res = await fetch("/api/admin/facebook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "post_now", group_id: group.id, post_id: postId }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string; sessionUrl?: string | null };
+    setBusy(false);
+    if (!res.ok) setError(data.error ?? "Claude를 시작하지 못했습니다.");
+    else setStarted({ sessionUrl: data.sessionUrl ?? null });
   }
 
   if (editing) {
@@ -225,6 +248,11 @@ function GroupCard({
                 >
                   게시함 ✓
                 </button>
+                {autopost && (
+                  <button type="button" disabled={busy || !postId} className={btn} onClick={postNow}>
+                    Claude로 지금 게시
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -232,6 +260,19 @@ function GroupCard({
             <div className="mt-3 rounded-lg bg-gray-50 p-3">
               <PostTools post={post} photoById={photoById} groupUrl={group.url} />
             </div>
+          )}
+          {started && (
+            <p className="mt-2 text-sm text-indigo-700">
+              Claude가 Chrome에서 글을 준비하고 있어요. 올리기 전에 확인을 요청합니다. 다 올라가면 &lsquo;게시함&rsquo;을 눌러 주세요.
+              {started.sessionUrl && (
+                <>
+                  {" "}
+                  <a href={started.sessionUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                    진행 상황 보기 ↗
+                  </a>
+                </>
+              )}
+            </p>
           )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         </div>

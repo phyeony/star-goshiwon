@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminUserOrNull } from "@/lib/supabase-server";
 import { getSupabaseServiceClient } from "@/lib/supabase";
 import { normalizeGroupUrl } from "@/lib/facebook-posts";
+import { fireAutopost, isAutopostConfigured } from "@/lib/facebook-autopost";
+import { getPhotosBaseUrl } from "@/lib/photo-storage";
+import { photoSrc, type SitePhoto } from "@/lib/site-photos";
+import { siteConfig } from "@/lib/site-data";
 
 // One endpoint for the 페이스북 홍보 admin page. Body: { action, ...fields }.
 //   add_group / update_group / delete_group
 //   save_post (id optional: create or update) / delete_post
 //   log_post (group_id, post_id) / undo_log (id)
+//   post_now (group_id, post_id): asks Claude to prepare the post in Chrome
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -103,6 +108,41 @@ export async function POST(req: NextRequest) {
         const { error } = await supabase.from("facebook_post_log").delete().eq("id", id);
         if (error) throw error;
         break;
+      }
+      case "post_now": {
+        if (!isAutopostConfigured()) return bad("자동 게시가 아직 설정되지 않았습니다.");
+        const groupId = uuid(body.group_id);
+        const postId = uuid(body.post_id);
+        if (!groupId || !postId) return bad("그룹과 글을 고르세요.");
+        const [{ data: group }, { data: post }] = await Promise.all([
+          supabase.from("facebook_groups").select("name, url").eq("id", groupId).maybeSingle(),
+          supabase.from("facebook_posts").select("title, body, photo_ids").eq("id", postId).maybeSingle(),
+        ]);
+        if (!group || !post) return bad("그룹이나 글을 찾지 못했습니다.");
+        const ids = (post.photo_ids as string[] | null) ?? [];
+        let photoUrls: string[] = [];
+        if (ids.length) {
+          const { data: photos } = await supabase.from("site_photos").select("*").in("id", ids);
+          const base = getPhotosBaseUrl();
+          const byId = new Map(((photos as SitePhoto[] | null) ?? []).map((p) => [p.id, p]));
+          photoUrls = ids
+            .map((id) => byId.get(id))
+            .filter((p): p is SitePhoto => !!p)
+            .map((p) => new URL(photoSrc(p, base), siteConfig.url).toString());
+        }
+        try {
+          const { sessionUrl } = await fireAutopost({
+            groupName: group.name as string,
+            groupUrl: group.url as string,
+            postTitle: post.title as string,
+            postBody: post.body as string,
+            photoUrls,
+          });
+          return NextResponse.json({ ok: true, sessionUrl });
+        } catch (err) {
+          console.error("[admin/facebook] post_now", err);
+          return NextResponse.json({ error: "Claude를 시작하지 못했습니다. 잠시 후 다시 시도하세요." }, { status: 502 });
+        }
       }
       default:
         return bad("unknown action");

@@ -5,6 +5,7 @@ import { photoDownloadName, photoDownloadUrl } from "@/lib/photo-download";
 import { photoSrc } from "@/lib/site-photos";
 import { getOptimizedImageSrc } from "@/lib/optimized-images";
 import { FacebookAdmin, type FbPhoto } from "@/components/admin/facebook-admin";
+import { isAutopostConfigured } from "@/lib/facebook-autopost";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function AdminFacebookPage() {
         한 주는 월요일에 시작합니다 (한국 시간).
       </p>
       <div className="mt-6">
-        <FacebookAdmin groups={groups} posts={posts} log={log} photos={library} />
+        <FacebookAdmin groups={groups} posts={posts} log={log} photos={library} autopost={isAutopostConfigured()} />
       </div>
     </div>
   );
