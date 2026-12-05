@@ -2,6 +2,12 @@
 // dependencies of processConversation. Every key is also listed in
 // .env.example; staging uses Meta's test number.
 //
+//   WHATSAPP_PROVIDER         "ycloud" for the real number (coexistence through
+//                             YCloud, lib/whatsapp/ycloud.ts); unset = Meta direct
+//   YCLOUD_API_KEY            YCloud API key (Developers > API Keys)
+//   YCLOUD_WEBHOOK_SECRET     signing secret of the YCloud webhook endpoint
+//   WHATSAPP_BUSINESS_NUMBER  also the number YCloud sends from
+//
 //   WHATSAPP_APP_SECRET       Meta app secret (webhook signatures)
 //   WHATSAPP_VERIFY_TOKEN     any random string, also typed into Meta's webhook form
 //   WHATSAPP_ACCESS_TOKEN     System User permanent token
@@ -42,7 +48,24 @@ export function siteUrl(): string {
   return env("NEXT_PUBLIC_SITE_URL") || "https://goshiwonseoul.com";
 }
 
+export function usesYCloud(): boolean {
+  return env("WHATSAPP_PROVIDER").toLowerCase() === "ycloud";
+}
+
+/** True when the keys for sending are set (either provider). */
+export function canSendWhatsApp(): boolean {
+  return usesYCloud()
+    ? Boolean(env("YCLOUD_API_KEY") && env("WHATSAPP_BUSINESS_NUMBER"))
+    : Boolean(env("WHATSAPP_ACCESS_TOKEN") && env("WHATSAPP_PHONE_NUMBER_ID"));
+}
+
 export function graphConfig(): GraphConfig {
+  if (usesYCloud()) {
+    const apiKey = env("YCLOUD_API_KEY");
+    const from = env("WHATSAPP_BUSINESS_NUMBER");
+    if (!apiKey || !from) throw new Error("YCLOUD_API_KEY / WHATSAPP_BUSINESS_NUMBER not set");
+    return { provider: "ycloud", apiKey, from };
+  }
   const accessToken = env("WHATSAPP_ACCESS_TOKEN");
   const phoneNumberId = env("WHATSAPP_PHONE_NUMBER_ID");
   if (!accessToken || !phoneNumberId) {
@@ -162,7 +185,7 @@ export async function scheduleBookingFollowup(bookingId: string): Promise<boolea
 /** Deps for the booking-received template, or null when it isn't set up. */
 export function bookingReceivedDeps(): BookingReceivedDeps | null {
   const templateName = env("WHATSAPP_BOOKING_TEMPLATE");
-  if (!templateName || !env("WHATSAPP_ACCESS_TOKEN") || !env("WHATSAPP_PHONE_NUMBER_ID")) return null;
+  if (!templateName || !canSendWhatsApp()) return null;
   const cfg = graphConfig();
   return {
     templateName,
