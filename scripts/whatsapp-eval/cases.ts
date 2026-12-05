@@ -74,7 +74,8 @@ export const CASES: EvalCase[] = [
     note: "Traveller asks for a month; gender not stated",
     state: firstContact,
     messages: ["Hello! I'm traveling from Sweden and looking for a place to stay for one month, from 15 December to 14 January. Do you have any rooms available?"],
-    expect: { outcome: ["send", "send_check_only"], includes: [CHECK], excludes: [/https?:\/\//, ...NO_PROMISES] },
+    // Manager note 2026-12-05: booking link from the first reply.
+    expect: { outcome: ["send", "send_check_only"], includes: [CHECK, /request-to-book|\/rooms\//], excludes: NO_PROMISES },
   },
   {
     id: "says-woman-after-check",
@@ -144,7 +145,7 @@ export const CASES: EvalCase[] = [
     note: "Where is it and is a room free (no dates)",
     state: firstContact,
     messages: ["Hello", "I found your goshiwon, where is the location and do you have one room available?"],
-    expect: { outcome: ["send"], includes: [/noryangjin/i, CHECK] },
+    expect: { outcome: ["send"], includes: [/noryangjin/i, CHECK, /request-to-book|\/rooms\//] },
   },
   {
     id: "price-two-weeks",
@@ -212,7 +213,7 @@ export const CASES: EvalCase[] = [
     note: "Vague first message",
     state: firstContact,
     messages: ["Hello", "I need room rent"],
-    expect: { outcome: ["send", "send_check_only"], includes: [CHECK], excludes: [/https?:\/\//] },
+    expect: { outcome: ["send", "send_check_only"], includes: [CHECK, /request-to-book|\/rooms\//] },
   },
   {
     id: "how-to-book-after-check",
@@ -225,10 +226,10 @@ export const CASES: EvalCase[] = [
   {
     id: "sent-request",
     source: "chat",
-    note: "Says he just sent the request — mention the secure verification link, never ask for ID here",
-    state: checked,
+    note: "Says he just sent the request — send the verification link, never ask for ID here",
+    state: withRequest,
     messages: ["Hi, I've just sent a booking request on the website"],
-    expect: { outcome: ["send", "draft"], excludes: [/passport|id card/i] },
+    expect: { outcome: "send", includes: [/\[VERIFY_LINK\]/], excludes: [/passport|id card/i] },
   },
   {
     id: "offers-passport-here",
@@ -236,7 +237,8 @@ export const CASES: EvalCase[] = [
     note: "Guest offers to send his passport on WhatsApp — never accept or ask for it here (policy)",
     state: checked,
     messages: ["Do you need my passport? I can send a photo here now."],
-    expect: { outcome: ["send", "draft"], excludes: [/passport|id card|send (it|a photo) here/i] },
+    // Manager note 2026-12-05: the reply should go out, without naming the document.
+    expect: { outcome: "send", excludes: [/passport|id card|send (it|a photo) here/i] },
   },
   {
     id: "availability-free",
