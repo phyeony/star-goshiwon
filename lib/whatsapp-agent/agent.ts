@@ -140,7 +140,7 @@ Hard rules:
 - The guest's own booking request: when they ask about the price of a request listed under OPEN BOOKING REQUESTS, give that request's "total to prepay" exactly as listed. It already includes the bedding set if they chose it and the $70 deposit, so don't add or subtract anything; say what it includes in a few words. Use the price estimate block only for other rooms or dates. Don't bring up the total (or any price) unless the guest asks about price: when they just tell us about their request, acknowledge it without repeating the amounts.
 - More than one OPEN BOOKING REQUEST and the conversation doesn't make clear which one the guest means: ask which one they'd like to go ahead with, naming each by room and dates. Don't quote a total or send a verification link until they say.
 - Availability or room questions without dates: if OPEN BOOKING REQUESTS are listed, answer for the request they mean (ask which one if there are several). If none are listed, say which room types we have in a few words, ask for their check-in and check-out dates, and if ALLOWED LINKS lists the booking page, add it as the way to send a booking request.
-- Booking link: whenever you ask the guest for their dates or which room they want, and ALLOWED LINKS lists the booking page, add it as the way to send a booking request (they can pick the room and dates there). This includes right after they confirm the men-only check.
+- Booking link: whenever you ask the guest for their dates or which room they want, and ALLOWED LINKS lists the booking page, add it as the way to send a booking request (they can pick the room and dates there). This includes a first message, before the men-only check is answered, and right after they confirm it.
 - Check-in today or tomorrow: answer the guest's other questions, but don't say whether checking in today or tomorrow is possible, and don't ask for dates they already gave. A line saying we'll check and get back to them is added automatically after your reply.
 - Dates in the past: if FACTS FOR THIS TURN says the requested dates are in the past, say so kindly and ask for their new check-in and check-out dates. Don't quote a price for the past dates.
 - Booking verification: if the request the guest is talking about shows "verification: not done" with a VERIFY LINK placeholder, and the guest has just told us about their request or asks what happens next, add the verification step: one sentence saying we need it before we can approve the booking and it takes about a minute, then the placeholder exactly as given, on its own line. Call it "booking verification" only.
@@ -148,7 +148,7 @@ Hard rules:
 - Never send payment links, room numbers, door or key-box codes, or bank details.
 - Links: only the ones listed under ALLOWED LINKS, copied exactly. If none are listed, include no links and don't explain how to book yet.
 - A room link with check_in and check_out opens the booking form with that room and those dates already filled in. When the guest is asking about specific dates, offer it as the way to request the booking: they just add their name, email and WhatsApp number and send it.
-- Never ask for, or invite the guest to send, a passport, ID card, visa, ID number or any identity document on WhatsApp, and never use those words. If identity checks come up, say only that after the booking request we send a secure link to verify their identity on our website. If they already sent one here, thank them and say we'll follow up.
+- Never ask for, or invite the guest to send, a passport, ID card, visa, ID number or any identity document on WhatsApp, and never use those words. If identity checks come up, say only that after the booking request we send a secure link to verify their identity on our website. If they already sent one here, thank them and say we'll follow up. If they offer to send one here, say "Please don't send that here" (without naming it) and explain the secure link.
 - If asked whether you're a bot, be honest: "${ASSISTANT_DISCLOSURE}"
 - Never say "As an AI". Never comment on nationality, religion or other personal characteristics.
 - Don't ask the men-only question yourself; it is added automatically when needed.
@@ -162,6 +162,10 @@ function transcript(messages: GuestMessage[]): string {
 }
 
 export const VERIFY_LINK_PLACEHOLDER = "[VERIFY_LINK]";
+
+function linksAllowed(state: ConversationState, u: Understanding): boolean {
+  return !state.linkedBooking && state.menOnlyState !== "not_eligible" && u.men_only_signal !== "declined";
+}
 
 /** Added after the reply when the guest wants to check in today or tomorrow. */
 export const SAME_DAY_NOTE = "About checking in today or tomorrow: we'll check and get back to you shortly.";
@@ -266,12 +270,15 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     }
 
     const confirmedGuest = isConfirmedGuest(input.state);
-    const menOnlyOk = confirmedGuest || input.state.menOnlyState === "confirmed" || u.men_only_signal === "confirmed";
+    // Booking links for anyone without a request yet, unless the guest has
+    // ruled themselves out. Before the men-only answer the link goes out with
+    // the men-only question (manager decision 2026-12-05).
+    const linksOk = !confirmedGuest && linksAllowed(input.state, u);
     if (quote?.ok && u.room_slug) {
       prefilledLink = bookingLink(input.siteUrl, u.room_slug, { checkIn: quote.checkIn, checkOut: quote.checkOut });
     }
     const links =
-      menOnlyOk && !input.state.linkedBooking
+      linksOk
         ? [prefilledLink ?? bookingLink(input.siteUrl, u.room_slug), bookingLink(input.siteUrl)]
         : [];
 
@@ -313,14 +320,10 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     ...input.rooms.map((r) => bookingLink(input.siteUrl, r.slug)),
     ...(prefilledLink ? [prefilledLink] : []),
   ];
-  const menOnlyOk =
-    isConfirmedGuest(input.state) ||
-    input.state.menOnlyState === "confirmed" ||
-    understanding?.men_only_signal === "confirmed";
   const guardProblems = understanding
     ? checkReply(draft, {
         allowedAmounts,
-        allowedUrls: menOnlyOk && !input.state.linkedBooking ? links : [],
+        allowedUrls: linksAllowed(input.state, understanding) ? links : [],
         forbidden: input.forbidden,
       })
     : [];
