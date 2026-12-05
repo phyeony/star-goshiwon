@@ -71,6 +71,26 @@ describe("runAgentTurn", () => {
     expect(r.outgoing).toBe(DECLINE_TEXT);
   });
 
+  it("a decline skips the reply call (its draft would be thrown away)", async () => {
+    const calls: LlmRequest[] = [];
+    const r = await runAgentTurn(
+      base(fakeLlm({ categories: ["men_only"], men_only_signal: "declined" }, "whatever", calls), { menOnlyState: "asked" }),
+    );
+    expect(r.decision.outcome).toBe("send_decline");
+    expect(r.outgoing).toBe(DECLINE_TEXT);
+    expect(calls.map((c) => c.schemaName)).toEqual(["understanding"]);
+    expect(r.draft).toBe("");
+  });
+
+  it("a decline that won't be sent (auto-send off) still gets a draft for the manager", async () => {
+    const calls: LlmRequest[] = [];
+    const input = base(fakeLlm({ categories: ["men_only"], men_only_signal: "declined" }, "Sorry, men only.", calls), { menOnlyState: "asked" });
+    const r = await runAgentTurn({ ...input, settings: { ...input.settings, autoSend: { ...input.settings.autoSend, men_only: false } } });
+    expect(r.decision.outcome).toBe("draft");
+    expect(calls.map((c) => c.schemaName)).toEqual(["understanding", "reply"]);
+    expect(r.draft).toBe("Sorry, men only.");
+  });
+
   it("an LLM failure is a handoff, not a crash", async () => {
     const broken: LlmClient = { label: "x", json: async () => { throw new Error("timeout"); } };
     const r = await runAgentTurn(base(broken));

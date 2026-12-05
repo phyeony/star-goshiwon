@@ -275,15 +275,28 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
         ? [prefilledLink ?? bookingLink(input.siteUrl, u.room_slug), bookingLink(input.siteUrl)]
         : [];
 
-    const r2 = await input.llm.json({
-      system: systemPrefix + REPLY_INSTRUCTIONS,
-      user: `${convo}\n\nFACTS FOR THIS TURN:\n${factsBlock(quote, availability)}\n\nALLOWED LINKS:\n${links.length ? links.join("\n") : "(none)"}`,
-      schemaName: "reply",
-      schema: REPLY_JSON,
-      maxOutputTokens: 1500,
-    });
-    add(r2.usage, r2.latencyMs);
-    draft = replySchema.parse(r2.data).reply.trim();
+    // A decline is a fixed text (decide() doesn't look at the draft for it),
+    // so the reply call would be thrown away: skip it.
+    const declining =
+      decide({
+        settings: input.settings,
+        state: input.state,
+        understanding: u,
+        facts: { hasQuote: false, freeRooms: null },
+        guardProblems: [],
+      }).outcome === "send_decline";
+
+    if (!declining) {
+      const r2 = await input.llm.json({
+        system: systemPrefix + REPLY_INSTRUCTIONS,
+        user: `${convo}\n\nFACTS FOR THIS TURN:\n${factsBlock(quote, availability)}\n\nALLOWED LINKS:\n${links.length ? links.join("\n") : "(none)"}`,
+        schemaName: "reply",
+        schema: REPLY_JSON,
+        maxOutputTokens: 1500,
+      });
+      add(r2.usage, r2.latencyMs);
+      draft = replySchema.parse(r2.data).reply.trim();
+    }
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
