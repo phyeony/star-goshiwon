@@ -141,8 +141,9 @@ export function decide(input: DecideInput): Decision {
 
   const safe = confirmedGuest ? SAFE_CONFIRMED : SAFE_PROSPECT;
   // Same-day / next-day check-in: a prospect still gets the rest answered
-  // (manager decision 2026-12-05); the date itself waits for the manager.
-  const sameDay = u.categories.includes("same_day") && !confirmedGuest && switchOn("same_day");
+  // (manager decision 2026-12-05, always on, no switch); the date itself
+  // waits for the manager.
+  const sameDay = u.categories.includes("same_day") && !confirmedGuest;
   for (const c of u.categories) {
     if (c === "same_day" && sameDay) continue;
     if (!safe.has(c)) reasons.push(`needs manager: ${c}`);

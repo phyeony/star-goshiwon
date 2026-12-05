@@ -35,7 +35,6 @@ export const SWITCHABLE: Category[] = [
   "short_stay",
   "smalltalk",
   "residence_document",
-  "same_day",
 ];
 
 export const OUTCOME_LABEL: Record<string, string> = {

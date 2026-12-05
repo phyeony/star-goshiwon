@@ -115,9 +115,10 @@ describe("decide", () => {
       outcome: "send_same_day",
       appendMenOnlyCheck: true,
     });
-    // Switch off, another handoff topic, or a confirmed guest: plain handoff.
-    const off = { mode: "live" as const, autoSend: { ...allOn, same_day: false } };
-    expect(decide(input({ settings: off, understanding: sameDay })).outcome).toBe("draft");
+    // Always on, even with no stored switch for it.
+    const noSwitch = { mode: "live" as const, autoSend: { ...allOn, same_day: false } };
+    expect(decide(input({ settings: noSwitch, understanding: sameDay })).outcome).toBe("send_same_day");
+    // Another handoff topic, or a confirmed guest: plain handoff.
     expect(decide(input({ understanding: u({ categories: ["same_day", "discount"] }) })).outcome).toBe("draft");
     expect(decide(input({ understanding: sameDay }, { linkedBooking: confirmedBooking })).outcome).toBe("draft");
   });
