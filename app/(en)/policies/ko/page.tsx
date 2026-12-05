@@ -604,8 +604,17 @@ export default async function PoliciesKoPage() {
             </li>
             <li>
               처리 위탁 및 국외 보관: Supabase(예약 기록), Cloudflare(웹사이트,
-              암호화된 사진 보관), Google(Gmail), Meta(WhatsApp 문의 시),
-              PayPal(결제). 이 업체들은 국외 서버에 정보를 보관할 수 있습니다.
+              암호화된 사진 보관), Google(Gmail), Meta·YCloud(WhatsApp 문의 시),
+              OpenAI(WhatsApp AI 상담, 아래 참고), PayPal(결제). 이 업체들은 국외
+              서버에 정보를 보관할 수 있습니다.
+            </li>
+            <li>
+              <strong>WhatsApp AI 상담:</strong> 빠른 답변을 위해 WhatsApp으로
+              보내신 메시지와, 예약 신청을 하신 경우 그 내용(객실, 일정, 금액)을
+              AI가 읽고 답장을 작성하거나 보냅니다. 이때 미국에 있는 OpenAI의
+              서비스로 답장할 때마다 전송되며, OpenAI는 이를 모델 학습에 사용하지
+              않습니다. 모든 대화는 직원이 확인할 수 있고 언제든 직접 답할 수
+              있습니다. 여권 사진은 AI에 보내지 않습니다.
             </li>
             <li>
               개인정보를 마케팅 목적으로 제3자에게 판매하거나 공유하지

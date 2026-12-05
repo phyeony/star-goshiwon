@@ -1,5 +1,6 @@
 // WhatsApp Cloud API calls: send a text, mark a message read.
 // https://developers.facebook.com/docs/whatsapp/cloud-api/messages
+// With a YCloud config the same calls go through YCloud (./ycloud.ts).
 //
 // Test chats from the simulator (lib/whatsapp/simulator.ts) are answered
 // here with a made-up id and never reach Meta.
@@ -7,8 +8,12 @@
 import { isSimulatedMessageId, isSimulatedPhone, simMessageId } from "./simulator";
 
 import { isTransient, withRetry } from "@/lib/retry";
+import { ycloudMarkRead, ycloudSendTemplate, ycloudSendText, type YCloudConfig } from "./ycloud";
 
-export interface GraphConfig {
+export type GraphConfig = MetaConfig | YCloudConfig;
+
+export interface MetaConfig {
+  provider?: "meta";
   accessToken: string;
   phoneNumberId: string;
   apiVersion?: string;
@@ -33,7 +38,7 @@ export const DEFAULT_GRAPH_VERSION = "v24.0";
 // A rate limit, a Meta server error or a dropped connection gets two more
 // tries. A 4xx (bad token, closed window, …) or a timeout does not: the
 // first can't succeed, and after the second the message may already be out.
-function post(cfg: GraphConfig, body: unknown): Promise<Record<string, unknown>> {
+function post(cfg: MetaConfig, body: unknown): Promise<Record<string, unknown>> {
   return withRetry(() => postOnce(cfg, body), {
     delaysMs: cfg.retryDelaysMs ?? [2_000, 6_000],
     shouldRetry: (e) => (e instanceof GraphError ? e.status !== undefined && isTransient(e, e.status) : isTransient(e)),
@@ -41,7 +46,7 @@ function post(cfg: GraphConfig, body: unknown): Promise<Record<string, unknown>>
   });
 }
 
-async function postOnce(cfg: GraphConfig, body: unknown): Promise<Record<string, unknown>> {
+async function postOnce(cfg: MetaConfig, body: unknown): Promise<Record<string, unknown>> {
   const doFetch = cfg.fetchImpl ?? fetch;
   const url = `https://graph.facebook.com/${cfg.apiVersion ?? DEFAULT_GRAPH_VERSION}/${cfg.phoneNumberId}/messages`;
   const res = await doFetch(url, {
@@ -60,6 +65,7 @@ async function postOnce(cfg: GraphConfig, body: unknown): Promise<Record<string,
 /** Sends a plain text message; returns Meta's message id. */
 export async function sendText(cfg: GraphConfig, to: string, text: string): Promise<string> {
   if (isSimulatedPhone(to)) return simMessageId();
+  if (cfg.provider === "ycloud") return ycloudSendText(cfg, to, text);
   const json = await post(cfg, {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -75,6 +81,7 @@ export async function sendText(cfg: GraphConfig, to: string, text: string): Prom
 /** Marks a guest message (and the ones before it) as read: blue ticks. */
 export async function markRead(cfg: GraphConfig, waMessageId: string): Promise<void> {
   if (isSimulatedMessageId(waMessageId)) return;
+  if (cfg.provider === "ycloud") return ycloudMarkRead(cfg, waMessageId);
   await post(cfg, { messaging_product: "whatsapp", status: "read", message_id: waMessageId });
 }
 
@@ -89,6 +96,7 @@ export async function sendTemplate(
   template: { name: string; language: string; bodyParams: string[] },
 ): Promise<string> {
   if (isSimulatedPhone(to)) return simMessageId();
+  if (cfg.provider === "ycloud") return ycloudSendTemplate(cfg, to, template);
   const json = await post(cfg, {
     messaging_product: "whatsapp",
     recipient_type: "individual",

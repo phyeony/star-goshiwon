@@ -546,8 +546,19 @@ export function PoliciesContent({ discountPct }: { discountPct: number }) {
           <li>
             Services that process data for us: Supabase (booking records),
             Cloudflare (website and encrypted photo storage), Google (Gmail),
-            Meta (WhatsApp, if you message us) and PayPal (payments). These
+            Meta and YCloud (WhatsApp, if you message us), OpenAI (the AI
+            assistant on WhatsApp, below) and PayPal (payments). These
             providers may store data on servers outside Korea.
+          </li>
+          <li>
+            <strong>AI assistant on WhatsApp:</strong> to answer quickly, an AI
+            assistant reads the messages you send us on WhatsApp, together with
+            your booking request if you made one (room, dates, price), and
+            writes or sends a reply. It uses OpenAI&apos;s service in the
+            United States, which processes the messages each time we reply and
+            does not use them to train its models. Our staff can see every chat
+            and reply themselves at any time. Passport photos are never sent to
+            the AI.
           </li>
           <li>
             We do not sell or share your data with marketers. Payment data is

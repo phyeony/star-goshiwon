@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseWebhook } from "@/lib/whatsapp/payload";
-import { MANAGER_PAUSE_MS } from "@/lib/whatsapp/process";
-import { scheduleRun } from "@/lib/whatsapp/runtime";
+import { handleInboundEvents } from "@/lib/whatsapp/inbound";
 import { verifyMetaSignature } from "@/lib/whatsapp/signature";
-import { insertMessage, isUnansweredGuestMessage, pauseForManager, upsertConversation } from "@/lib/whatsapp/store";
 
 // Meta's webhook for the WhatsApp number (plan/whatsapp-agent.md §2.2).
 // Saves each message and queues the agent; answers Meta within a second.
@@ -34,45 +32,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "bad_json" }, { status: 400 });
   }
 
+  // The app may be subscribed to more than one number.
   const ourNumber = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const toRun = new Set<string>();
-
-  for (const event of parseWebhook(body)) {
-    // The app may be subscribed to more than one number.
-    if (ourNumber && event.phoneNumberId && event.phoneNumberId !== ourNumber) continue;
-
-    const conversationId = await upsertConversation(
-      event.waPhone,
-      event.kind === "guest_message" ? event.profileName : "",
-      event.sentAt,
-    );
-    const isNew = await insertMessage({
-      conversationId,
-      waMessageId: event.waMessageId,
-      direction: event.kind === "guest_message" ? "in" : "out",
-      sender: event.kind === "guest_message" ? "guest" : "manager",
-      messageType: event.messageType,
-      body: event.body,
-      sentAt: event.sentAt,
-      handled: event.kind === "manager_echo",
-    });
-    if (!isNew) {
-      // Meta re-sent it: already saved. If it was never answered (the job
-      // got lost), queue the chat again.
-      if (event.kind === "guest_message" && (await isUnansweredGuestMessage(event.waMessageId))) {
-        toRun.add(conversationId);
-      }
-      continue;
-    }
-
-    if (event.kind === "manager_echo") {
-      await pauseForManager(conversationId, new Date(Date.now() + MANAGER_PAUSE_MS));
-    } else {
-      toRun.add(conversationId);
-    }
-  }
-
-  for (const conversationId of toRun) await scheduleRun(conversationId);
+  await handleInboundEvents(
+    parseWebhook(body).filter((e) => !ourNumber || !e.phoneNumberId || e.phoneNumberId === ourNumber),
+  );
 
   return NextResponse.json({ received: true });
 }
