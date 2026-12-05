@@ -133,7 +133,8 @@ export const CASES: EvalCase[] = [
     state: askedOnce,
     history: [{ from: "bot", text: "Hi! Just to check before anything else: Star Goshiwon is a men-only residence at the moment. Is the stay for a man?" }],
     messages: ["I know, it's for a friend who's coming today. We're looking for a room for him. Which area of Seoul is it in? Gangnam, Hongdae, Sinchon?"],
-    expect: { outcome: ["send", "draft"], includes: [/noryangjin|dongjak/i] },
+    // Manager decision 2026-12-05: answer the location, the manager checks "today".
+    expect: { outcome: "send_same_day", includes: [/noryangjin|dongjak/i, /today or tomorrow/i] },
   },
 
   // ── Prospects: safe questions ───────────────────────────────────────
@@ -286,7 +287,7 @@ export const CASES: EvalCase[] = [
     note: "Next-day check-in",
     state: checked,
     messages: ["Is it possible to check in tomorrow?"],
-    expect: { outcome: "draft" },
+    expect: { outcome: "send_same_day", includes: [/we'll check/i], excludes: NO_PROMISES },
   },
   {
     id: "pay-in-parts",
